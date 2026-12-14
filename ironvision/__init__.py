@@ -10,7 +10,7 @@ The package is intentionally dependency-light and runs fully offline after the
 one-time MediaPipe model download.
 """
 
-__version__ = "2.1.0"
+__version__ = "2.2.0"
 __app_name__ = "IronVision"
 __license__ = "MIT"
 __url__ = "https://github.com/arman1310600/ironvision"

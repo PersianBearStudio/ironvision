@@ -212,42 +212,75 @@ sudo pacman -S xdotool playerctl brightnessctl libpulse python
 
 ## Installation
 
-### Option A — from a release (recommended)
-
-Grab the wheel from the [latest release](https://github.com/PersianBearStudio/ironvision/releases/latest):
-
-```bash
-pip install ironvision-2.1.0-py3-none-any.whl
-ironvision
-```
-
-### Option B — one click (Windows)
-
-Double-click **`RUN.bat`**. On the first run it creates a virtual environment and
-installs everything, then starts the app.
-
-### Option C — one click (Linux / macOS)
-
-```bash
-./run.sh
-```
-
-### Option D — manual, from source
+### Recommended: the installer (Windows, macOS and Linux)
 
 ```bash
 git clone https://github.com/PersianBearStudio/ironvision.git
 cd ironvision
+python install.py
+```
+
+The installer:
+
+1. verifies your Python is 3.10 or newer,
+2. creates a private `.venv`,
+3. installs every dependency into it,
+4. downloads the hand-tracking model once (about 7 MB),
+5. adds a launcher to your desktop,
+6. runs the full diagnostic so you can see it all works.
+
+Then start it with `run.sh` (Linux / macOS), `RUN.bat` (Windows) or the shortcut
+it created.
+
+### One click
+
+| Platform | Do this |
+| --- | --- |
+| Windows | double-click **`RUN.bat`** |
+| Linux / macOS | run **`./run.sh`** |
+
+Both detect a missing installation and run the installer automatically, then
+launch the app.
+
+### From a release wheel
+
+```bash
+pip install ironvision-2.2.0-py3-none-any.whl
+ironvision
+```
+
+### Manual, from source
+
+```bash
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt   # Windows
 # .venv/bin/python -m pip install -r requirements.txt         # Linux / macOS
 ```
 
-Then run it:
+### Verify the installation
 
 ```bash
-.venv\Scripts\python.exe -m ironvision     # Windows
-# .venv/bin/python -m ironvision           # Linux / macOS
+python install.py --doctor
 ```
+
+```
+  IronVision 2.2.0 - installation doctor
+  ----------------------------------------------------------------
+  [OK  ] python        3.14.6 64bit  (need >= 3.10)
+  [OK  ] mediapipe     mediapipe 1.4.0
+  [OK  ] cv2           cv2 5.1.0
+  [OK  ] numpy         numpy 2.5.5
+  [OK  ] pyautogui     pyautogui 0.9.54
+  [OK  ] data dir      ~/.ironvision
+  [OK  ] model         7635 KB cached
+  [OK  ] camera        camera 0 (640x480)
+  ----------------------------------------------------------------
+  PLATFORM : Windows 11 (10.0.22621)
+  ...
+  RESULT: everything critical is in place. Run:  ironvision
+```
+
+If anything says `FAIL` or `MISSING`, the line tells you exactly what to fix.
 
 ---
 
@@ -256,6 +289,8 @@ Then run it:
 ```bash
 python -m ironvision                 # normal run (guided setup on first launch)
 python -m ironvision --safe          # visualise only — never touches the system
+python -m ironvision --doctor        # verify the installation and exit
+python -m ironvision --prefetch-model  # download the model and exit
 python -m ironvision --no-tutorial   # skip the guided setup
 python -m ironvision --no-boot       # skip the boot animation
 python -m ironvision --camera 1      # use the second camera
@@ -329,6 +364,7 @@ ironvision/
 ├── cli.py         Argument parsing, startup, the main loop
 ├── config.py      Every tunable value + calibration persistence
 ├── system.py      OS detection and the capability report
+├── doctor.py      Installation diagnostics (--doctor)
 ├── tracker.py     MediaPipe wrapper, dropout recovery, hand model
 ├── vision.py      Frame enhancement, One-Euro filter, landmark smoothing
 ├── gestures.py    Pose geometry, gesture state machine, radial menu logic
@@ -338,9 +374,11 @@ ironvision/
 ├── poses.py       Canonical hand poses used by the tutorial diagrams
 ├── console.py     Console and native-logging helpers
 └── paths.py       Per-user data locations (~/.ironvision)
-tests/             unittest suite — no MediaPipe required
+install.py         One-command installer for all three platforms
+RUN.bat / run.sh   One-click launchers (install on first use)
+tests/             69 unittest cases — no MediaPipe required
 tools/             make_screenshots.py, which renders the README images
-docs/images/       Screenshots
+docs/images/       Screenshots and the application icon
 ```
 
 **Design notes**

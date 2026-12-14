@@ -29,7 +29,15 @@ from .console import enable_utf8, quiet_logs, shield_c_stderr
 enable_utf8()
 quiet_logs()
 
-import cv2  # noqa: E402  (must come after the environment is prepared)
+try:
+    import cv2  # noqa: E402  (must come after the environment is prepared)
+except ImportError as _exc:  # pragma: no cover - only on a broken install
+    print(
+        "\n[!] OpenCV is not installed.\n"
+        "    Run the installer once:   python install.py\n"
+        "    or install manually:      pip install -r requirements.txt\n"
+    )
+    raise SystemExit(2) from _exc
 
 from .gestures import GestureEngine  # noqa: E402
 from .hud import HUD  # noqa: E402
@@ -67,6 +75,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--fullscreen", action="store_true", help="start full screen")
     parser.add_argument("--no-boot", action="store_true", help="skip the boot animation")
     parser.add_argument("--no-tutorial", action="store_true", help="skip the guided setup")
+    parser.add_argument("--doctor", action="store_true", help="check the installation and exit")
+    parser.add_argument("--prefetch-model", action="store_true",
+                        help="download the hand model and exit (used by the installer)")
     parser.add_argument("--version", action="version", version=f"{__app_name__} {__version__}")
     return parser.parse_args(argv)
 
@@ -135,6 +146,21 @@ def apply_menu_action(index: int, keyboard: KeyboardController, media: MediaCont
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+
+    if args.doctor:
+        from .doctor import run_doctor
+
+        return run_doctor()
+
+    if args.prefetch_model:
+        from .tracker import HandDetector
+
+        print(f"[{__app_name__.lower()}] preparing the hand model...")
+        detector = HandDetector(max_hands=1, verbose=False)
+        detector.close()
+        print(f"[{__app_name__.lower()}] model ready")
+        return 0
+
     print_banner(cfg.CALIBRATED)
     shield_c_stderr()
     enable_dpi_awareness()

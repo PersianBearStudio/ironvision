@@ -192,41 +192,73 @@ sudo pacman -S xdotool playerctl brightnessctl libpulse python
 
 ## نصب
 
-### راه اول — از ریلیز (پیشنهادی)
-
-فایل wheel را از [آخرین ریلیز](https://github.com/PersianBearStudio/ironvision/releases/latest) بگیر:
-
-```bash
-pip install ironvision-2.1.0-py3-none-any.whl
-ironvision
-```
-
-### راه دوم — یک کلیک (ویندوز)
-
-روی **`RUN.bat`** دوبار کلیک کن. بار اول خودش محیط مجازی می‌سازد و همه‌چیز را نصب می‌کند.
-
-### راه سوم — یک کلیک (لینوکس / مک)
-
-```bash
-./run.sh
-```
-
-### راه چهارم — دستی از سورس
+### پیشنهادی: نصب‌کننده (ویندوز، مک و لینوکس)
 
 ```bash
 git clone https://github.com/PersianBearStudio/ironvision.git
 cd ironvision
-python -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt      # لینوکس / مک
-# .venv\Scripts\python.exe -m pip install -r requirements.txt   # ویندوز
+python install.py
 ```
 
-سپس:
+نصب‌کننده:
+
+۱. نسخه‌ی پایتون را بررسی می‌کند (۳٫۱۰ یا بالاتر)،
+۲. یک محیط مجازی خصوصی `.venv` می‌سازد،
+۳. همه‌ی وابستگی‌ها را داخلش نصب می‌کند،
+۴. مدل تشخیص دست را یک‌بار دانلود می‌کند (حدود ۷ مگابایت)،
+۵. یک میان‌بر روی دسکتاپ می‌سازد،
+۶. و در پایان **گزارش کامل عیب‌یابی** را نشان می‌دهد.
+
+بعد از آن با `run.sh` (لینوکس/مک)، `RUN.bat` (ویندوز) یا همان میان‌بر اجرا کن.
+
+### یک کلیک
+
+| سیستم | کار |
+| --- | --- |
+| ویندوز | روی **`RUN.bat`** دوبار کلیک کن |
+| لینوکس / مک | **`./run.sh`** را اجرا کن |
+
+هر دو اگر نصب نبوده باشد خودشان نصب‌کننده را اجرا می‌کنند و بعد برنامه را بالا می‌آورند.
+
+### از فایل ریلیز
 
 ```bash
-.venv/bin/python -m ironvision          # لینوکس / مک
-# .venv\Scripts\python.exe -m ironvision  # ویندوز
+pip install ironvision-2.2.0-py3-none-any.whl
+ironvision
 ```
+
+### دستی از سورس
+
+```bash
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt            # لینوکس / مک
+# .venv\Scripts\python.exe -m pip install -r requirements.txt  # ویندوز
+```
+
+### بررسی نصب
+
+```bash
+python install.py --doctor
+```
+
+```
+  IronVision 2.2.0 - installation doctor
+  ----------------------------------------------------------------
+  [OK  ] python        3.14.6 64bit  (need >= 3.10)
+  [OK  ] mediapipe     mediapipe 1.4.0
+  [OK  ] cv2           cv2 5.1.0
+  [OK  ] numpy         numpy 2.5.5
+  [OK  ] pyautogui     pyautogui 0.9.54
+  [OK  ] data dir      ~/.ironvision
+  [OK  ] model         7635 KB cached
+  [OK  ] camera        camera 0 (640x480)
+  ----------------------------------------------------------------
+  PLATFORM : Windows 11 (10.0.22621)
+  ...
+  RESULT: everything critical is in place. Run:  ironvision
+```
+
+اگر خطی `FAIL` یا `MISSING` بود، خودِ همان خط می‌گوید چه چیزی را درست کنی.
 
 ---
 
@@ -235,6 +267,8 @@ python -m venv .venv
 ```bash
 python -m ironvision                 # اجرای عادی (بار اول آموزش می‌آید)
 python -m ironvision --safe          # فقط نمایش، بدون کنترل سیستم
+python -m ironvision --doctor        # بررسی کامل نصب
+python -m ironvision --prefetch-model  # دانلود مدل و خروج
 python -m ironvision --no-tutorial   # پرش از آموزش
 python -m ironvision --no-boot       # پرش از انیمیشن شروع
 python -m ironvision --camera 1      # دوربین دوم
@@ -305,6 +339,7 @@ ironvision/
 ├── cli.py         ورودی، حلقه‌ی اصلی
 ├── config.py      تنظیمات + ذخیره‌ی کالیبراسیون
 ├── system.py      تشخیص سیستم‌عامل و گزارش قابلیت‌ها
+├── doctor.py      عیب‌یابی نصب (--doctor)
 ├── tracker.py     MediaPipe، بازیابی قطع‌شدن، مدل دست
 ├── vision.py      تقویت تصویر، فیلتر One-Euro
 ├── gestures.py    هندسه‌ی دست، ماشین حالت حرکات، منو
@@ -314,8 +349,11 @@ ironvision/
 ├── poses.py       قالب حالت‌های دست
 ├── console.py     ابزار کنسول
 └── paths.py       محل داده‌ی کاربر (~/.ironvision)
-tests/             ۴۹ تست unittest (بدون نیاز به MediaPipe)
+install.py         نصب‌کننده‌ی تک‌دستوری برای هر سه سیستم
+RUN.bat / run.sh   لانچر یک‌کلیکی (بار اول نصب می‌کند)
+tests/             ۶۹ تست unittest (بدون نیاز به MediaPipe)
 tools/             تولید اسکرین‌شات‌های README
+docs/images/       اسکرین‌شات‌ها و آیکون برنامه
 ```
 
 ---

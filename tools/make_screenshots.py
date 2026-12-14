@@ -157,6 +157,26 @@ def main() -> int:
         path = os.path.join(OUT_DIR, name)
         cv2.imwrite(path, image)
         print(f"wrote {os.path.relpath(path)}  {image.shape[1]}x{image.shape[0]}")
+
+    # 7) application icon (used by the Linux desktop entry) ----------------
+    icon = np.zeros((256, 256, 3), np.uint8)
+    hud = HUD(config, 256, 256)
+    glow = np.zeros_like(icon)
+    colors = hud.colors
+    for (x, y) in hud._hexes:
+        if 0 <= x < 256 and 0 <= y < 256:
+            cv2.circle(icon, (int(x), int(y)), 1, tuple(int(v * 0.3) for v in colors["accent"]), -1, cv2.LINE_AA)
+    for frame in range(24):
+        glow[:] = 0
+        hud._time = frame / 30.0
+        hud._arc_reactor(icon, glow, 128, 128, 74, frame / 30.0, 1.0, labels=False)
+    icon = cv2.addWeighted(icon, 1.0, cv2.GaussianBlur(glow, (0, 0), 8), 0.9, 0)
+    icon = cv2.addWeighted(icon, 1.0, cv2.GaussianBlur(glow, (0, 0), 20), 0.4, 0)
+    cv2.rectangle(icon, (0, 0), (255, 255), colors["accent"], 2, cv2.LINE_AA)
+    hud._corners(icon, 6, 6, 244, 244, 22, colors["accent2"], 3)
+    cv2.imwrite(os.path.join(OUT_DIR, "icon.png"), icon)
+    print(f"wrote {os.path.relpath(os.path.join(OUT_DIR, 'icon.png'))}  256x256")
+
     return 0
 
 
