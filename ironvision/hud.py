@@ -24,6 +24,7 @@ from collections import deque
 import cv2
 import numpy as np
 
+from .system import platform_chip
 from .tracker import FINGER_TIPS, HAND_CONNECTIONS
 
 # ---------------------------------------------------------------------------
@@ -275,7 +276,16 @@ class HUD:
         cv2.rectangle(st, (0, 0), (self.w, bar), tuple(int(v * 0.72) for v in c["panel"]), -1)
         cv2.line(st, (0, bar), (self.w, bar), c["accent"], 1, cv2.LINE_AA)
         tw = self._text(st, "IRONVISION", (18 * s, 24 * s), 0.58, c["accent2"], 2, spacing=3.0)
-        self._text(st, "HAND CONTROL INTERFACE", (18 * s + tw + 16 * s, 24 * s), 0.34, c["dim"], 1, spacing=1.6)
+        sub_x = 18 * s + tw + 16 * s
+        sub_w = self._text(st, "HAND CONTROL INTERFACE", (sub_x, 24 * s), 0.34, c["dim"], 1, spacing=1.6)
+        # platform chip, so it is always obvious which OS is being driven
+        chip = platform_chip()
+        chip_x = sub_x + sub_w + 18 * s
+        chip_w = self._text_width(chip, 0.30, spacing=1.6) + 14 * s
+        if chip_x + chip_w < self.w - 250 * s:
+            cv2.rectangle(st, (int(chip_x), int(13 * s)), (int(chip_x + chip_w), int(29 * s)),
+                          c["accent2"], 1, cv2.LINE_AA)
+            self._text(st, chip, (chip_x + 7 * s, 24 * s), 0.30, c["accent2"], 1, spacing=1.6)
         self._text(st, "REC", (self.w - 22 * s, 23 * s), 0.34, c["hot"], 1, center=True)
 
         # panel titles

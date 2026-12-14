@@ -14,7 +14,7 @@ import argparse
 import sys
 import time
 
-from . import __app_name__, __version__
+from . import __app_name__, __version__, system
 from . import config as cfg
 from .actions import (
     BrightnessController,
@@ -175,21 +175,33 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     mouse = MouseController(enabled=not cfg.SAFE_MODE)
-    print(f"[{__app_name__.lower()}] display resolution: {mouse.screen_w}x{mouse.screen_h}")
-
     volume = VolumeController(not cfg.SAFE_MODE, 50)
     brightness = BrightnessController()
     media = MediaController()
     keyboard = KeyboardController()
 
-    status = {
-        "volume": volume.available,
-        "brightness": brightness.available,
-        "media": media.available,
-        "mouse": mouse.available,
-    }
-    links = "  ".join(f"{k}={'ON' if v else 'OFF'}" for k, v in status.items())
-    print(f"[{__app_name__.lower()}] links: {links}")
+    profile = system.profile(mouse, volume, brightness, media, keyboard)
+    width_line = "-" * 62
+    print()
+    print("  +" + width_line + "+")
+    for line in profile.lines():
+        print("  | " + f"{line:<60}" + " |")
+    print("  +" + width_line + "+")
+    for note in profile.notes:
+        print("  * " + note)
+    print()
+
+    if not mouse.available and not cfg.SAFE_MODE:
+        print("  [!] Pointer control is unavailable on this system;")
+        print("      the app will still run and visualise.")
+        print()
+    elif cfg.SAFE_MODE:
+        print("  SAFE MODE: system control is disabled (visualisation only)")
+        print()
+
+    status = {cap.name: cap.available for cap in profile.capabilities}
+    status.setdefault("volume", volume.available)
+    status.setdefault("brightness", brightness.available)
 
     engine = GestureEngine(cfg, mouse.screen_w, mouse.screen_h)
     hud = HUD(cfg, width, height)

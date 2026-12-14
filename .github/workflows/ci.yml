@@ -15,8 +15,8 @@ jobs:
       matrix:
         # MediaPipe does not ship wheels for every combination, so CI installs
         # only the lightweight dependencies the test suite actually needs.
-        os: [ubuntu-latest, windows-latest]
-        python-version: ["3.10", "3.12", "3.13"]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.10", "3.13"]
 
     steps:
       - uses: actions/checkout@v5
@@ -37,6 +37,9 @@ jobs:
       - name: Run the test suite
         run: python -m unittest discover -s tests -t . -v
 
+      - name: Report the detected platform
+        run: python -c "from ironvision import system; print('\n'.join(system.profile().lines()))"
+
   lint:
     name: lint
     runs-on: ubuntu-latest
@@ -47,3 +50,18 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip ruff
       - run: ruff check .
+
+  package:
+    name: build package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip build
+      - run: python -m build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/*

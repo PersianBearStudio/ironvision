@@ -4,19 +4,32 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ironvision"
-version = "2.0.0"
+version = "2.1.0"
 description = "Control your computer with hand gestures through a webcam, wrapped in a holographic HUD."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
-authors = [{ name = "PersianBearStudio", url = "https://github.com/PersianBearStudio" }]
-keywords = ["hand-tracking", "gesture-control", "mediapipe", "opencv", "computer-vision", "accessibility", "hud"]
+authors = [{ name = "PersianBearStudio" }]
+keywords = [
+    "hand-tracking",
+    "gesture-control",
+    "mediapipe",
+    "opencv",
+    "computer-vision",
+    "accessibility",
+    "hud",
+    "cross-platform",
+]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Environment :: Win32 (MS Windows)",
+    "Environment :: X11 Applications",
+    "Environment :: MacOS X",
     "Intended Audience :: End Users/Desktop",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
@@ -26,6 +39,7 @@ classifiers = [
     "Topic :: Multimedia :: Video :: Capture",
     "Topic :: Scientific/Engineering :: Image Recognition",
     "Topic :: System :: Systems Administration",
+    "Typing :: Typed",
 ]
 dependencies = [
     "mediapipe>=1.0.0",
@@ -37,12 +51,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["ruff>=0.6.0"]
+dev = ["ruff>=0.6.0", "build>=1.2.0"]
 
 [project.urls]
 Homepage = "https://github.com/PersianBearStudio/ironvision"
 Repository = "https://github.com/PersianBearStudio/ironvision"
 Issues = "https://github.com/PersianBearStudio/ironvision/issues"
+Changelog = "https://github.com/PersianBearStudio/ironvision/releases"
 
 [project.scripts]
 ironvision = "ironvision.cli:main"

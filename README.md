@@ -6,6 +6,8 @@
 
 **Control your computer with hand gestures through an ordinary webcam.**
 
+🌍 **English** · [فارسی](README.fa.md)
+
 Track 21 landmarks per hand in real time and turn gestures into real system actions —
 pointer, clicks, dragging, scrolling, volume, brightness, media keys, window
 management, zoom and screenshots — wrapped in a holographic HUD.
@@ -13,9 +15,9 @@ management, zoom and screenshots — wrapped in a holographic HUD.
 [![CI](https://github.com/PersianBearStudio/ironvision/actions/workflows/ci.yml/badge.svg)](https://github.com/PersianBearStudio/ironvision/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-38bdf8.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab.svg?logo=python&logoColor=white)](pyproject.toml)
-[![Platform](https://img.shields.io/badge/Platform-Windows-0078d4.svg?logo=windows&logoColor=white)](#requirements)
-[![MediaPipe](https://img.shields.io/badge/MediaPipe-HandLandmarker-00bcd4.svg)](https://developers.google.com/mediapipe)
-[![Tests](https://img.shields.io/badge/tests-29%20passing-22c55e.svg)](tests)
+[![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-supported-22c55e.svg)](#platform-support)
+[![Release](https://img.shields.io/github/v/release/PersianBearStudio/ironvision?color=8b5cf6)](https://github.com/PersianBearStudio/ironvision/releases)
+[![Tests](https://img.shields.io/badge/tests-49%20passing-22c55e.svg)](tests)
 [![No cloud](https://img.shields.io/badge/runs-100%25%20offline-8b5cf6.svg)](#why-it-feels-good)
 
 <img src="docs/images/main-interface.png" alt="IronVision main interface" width="100%">
@@ -27,6 +29,7 @@ management, zoom and screenshots — wrapped in a holographic HUD.
 ## Table of contents
 
 - [Why it feels good](#why-it-feels-good)
+- [Platform support](#platform-support)
 - [Screenshots](#screenshots)
 - [Gesture reference](#gesture-reference)
 - [Requirements](#requirements)
@@ -58,9 +61,50 @@ things that actually break in the real world.
 | Gestures misfire | Finger extension is measured as *tip-to-wrist over knuckle-to-wrist* (≈2.0 open, ≈0.8 curled) with **hysteresis**; pinches always ask *which finger is closest to the thumb*; modes must stay stable for several frames before they engage. |
 | It eats the CPU | The inference thread count is pinned to a sane value — MediaPipe's automatic choice can spawn a huge thread pool that is **~4× slower and burns CPU**. Plus a two-layer HUD that caches everything static. Result: ~0.4 CPU cores at ~80 % of camera rate. |
 | It will not close | The window's X button is detected in every loop, and the launcher only waits on error. |
+| You cannot tell what it is driving | The operating system is detected at startup, printed with a capability table, and shown as a chip (`WIN` / `MAC` / `LINUX`) in the title bar. |
 
 Everything runs **100 % offline** after a one-time model download. No account, no
 telemetry, no network calls.
+
+---
+
+## Platform support
+
+IronVision detects the operating system at startup and prints exactly what it
+found and which features are live:
+
+```
+  +--------------------------------------------------------------+
+  | PLATFORM : Windows 11 (10.0.22631)                           |
+  | SESSION  : win32                                             |
+  | PYTHON   : 3.14.6                                            |
+  |   pointer   ON   pyautogui                                   |
+  |   volume    ON   pycaw                                       |
+  |   display   ON   wmi                                         |
+  |   media     ON   keys                                        |
+  |   keys      ON   keybd_event                                 |
+  |   capture   ON   winkey                                      |
+  +--------------------------------------------------------------+
+```
+
+| Capability | Windows | macOS | Linux |
+| --- | --- | --- | --- |
+| Pointer, clicks, scroll | ✅ `pyautogui` | ✅ `pyautogui` | ✅ `pyautogui` (X11 / XWayland) |
+| Volume and mute | ✅ `pycaw` (exact) | ✅ `osascript` | ✅ `pactl` / `wpctl` / `amixer` |
+| Screen brightness | ✅ WMI | ➖ not exposed by macOS | ✅ `brightnessctl` / sysfs |
+| Media play/pause | ✅ media keys | ✅ Music / Spotify / VLC | ✅ `playerctl` |
+| Window shortcuts | ✅ `keybd_event` | ✅ System Events | ✅ `xdotool` / `wtype` |
+| Screenshot | ✅ Win + PrtScr | ✅ `screencapture` | ✅ gnome-screenshot / spectacle / scrot / grim |
+
+Anything that is unavailable is reported as `OFF` with a one-line note telling
+you exactly what to install. The app never crashes because a tool is missing.
+
+> **macOS:** grant Accessibility permission to your terminal
+> (System Settings → Privacy & Security → Accessibility), otherwise synthetic
+> input is blocked by the system.
+>
+> **Linux:** `xdotool` needs an X11 or XWayland session. On pure Wayland install
+> `wtype`, and note that Wayland may still block synthetic pointer input.
 
 ---
 
@@ -123,25 +167,64 @@ pinch to select. Fist cancels.
 ## Requirements
 
 - **Python 3.10 – 3.14**
-- **Windows 10 / 11** for full system control (volume, brightness, media keys,
-  window shortcuts).
-
-  On Linux and macOS the app still runs and shows the complete interface, but the
-  control layer is Windows-only — use `--safe` for a pure demo.
 - A webcam. An external USB camera is strongly recommended over a built-in
   laptop camera; the difference in gesture reliability is large.
 - Roughly 200 MB of RAM while running.
+
+Optional system tools that unlock extra features:
+
+| Platform | Install | Unlocks |
+| --- | --- | --- |
+| Windows | *nothing extra* | everything |
+| macOS | *nothing extra*, but grant Accessibility | pointer, volume, shortcuts, capture |
+| Linux | `xdotool` (X11) or `wtype` (Wayland) | window shortcuts |
+| Linux | `playerctl` | media keys |
+| Linux | `brightnessctl` | screen brightness |
+| Linux | `pactl` (PulseAudio / PipeWire) | volume |
+
+Ubuntu / Debian:
+
+```bash
+sudo apt install xdotool playerctl brightnessctl pulseaudio-utils python3-tk
+```
+
+Fedora:
+
+```bash
+sudo dnf install xdotool playerctl brightnessctl pulseaudio-utils python3-tk
+```
+
+Arch:
+
+```bash
+sudo pacman -S xdotool playerctl brightnessctl libpulse python-tk
+```
 
 ---
 
 ## Installation
 
-### One click (Windows)
+### Option A — from a release (recommended)
+
+Grab the wheel from the [latest release](https://github.com/PersianBearStudio/ironvision/releases/latest):
+
+```bash
+pip install ironvision-2.1.0-py3-none-any.whl
+ironvision
+```
+
+### Option B — one click (Windows)
 
 Double-click **`RUN.bat`**. On the first run it creates a virtual environment and
 installs everything, then starts the app.
 
-### Manual
+### Option C — one click (Linux / macOS)
+
+```bash
+./run.sh
+```
+
+### Option D — manual, from source
 
 ```bash
 git clone https://github.com/PersianBearStudio/ironvision.git
@@ -154,10 +237,9 @@ python -m venv .venv
 Then run it:
 
 ```bash
-.venv\Scripts\python.exe -m ironvision
+.venv\Scripts\python.exe -m ironvision     # Windows
+# .venv/bin/python -m ironvision           # Linux / macOS
 ```
-
-Linux and macOS can use `./run.sh`.
 
 ---
 
@@ -238,10 +320,11 @@ attributes with a comment on each one.
 ironvision/
 ├── cli.py         Argument parsing, startup, the main loop
 ├── config.py      Every tunable value + calibration persistence
+├── system.py      OS detection and the capability report
 ├── tracker.py     MediaPipe wrapper, dropout recovery, hand model
 ├── vision.py      Frame enhancement, One-Euro filter, landmark smoothing
 ├── gestures.py    Pose geometry, gesture state machine, radial menu logic
-├── actions.py     Mouse, volume, brightness, media keys, keyboard shortcuts
+├── actions.py     Cross-platform mouse, volume, brightness, media, shortcuts
 ├── hud.py         The entire interface: panels, arc reactor, effects, tutorial
 ├── tutorial.py    Guided setup state machine and calibration maths
 ├── poses.py       Canonical hand poses used by the tutorial diagrams
@@ -330,9 +413,18 @@ and keep control.
 <details>
 <summary><b>Does it work on Linux or macOS?</b></summary>
 
-Tracking, the interface and the tutorial work. System control (volume,
-brightness, media keys, window shortcuts) is Windows-only; on other platforms
-start with `--safe`.
+Yes — all three platforms are first-class. The app detects the OS at startup,
+prints a capability table and adapts. Windows has the widest coverage (exact
+volume, brightness via WMI, media keys, all shortcuts); macOS and Linux cover
+everything except macOS screen brightness. See
+[Platform support](#platform-support).
+</details>
+
+<details>
+<summary><b>Which tools do I need on Linux?</b></summary>
+
+Only `xdotool`/`wtype`, `playerctl`, `brightnessctl` and `pactl` for the optional
+features — the app tells you what is missing at startup and keeps working.
 </details>
 
 <details>
