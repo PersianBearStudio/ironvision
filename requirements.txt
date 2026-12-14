@@ -1,0 +1,13 @@
+# ---------------------------------------------------------------------------
+#  IronVision
+# ---------------------------------------------------------------------------
+# Everything MediaPipe / OpenCV / PyAutoGUI pulls in.
+mediapipe>=1.0.0
+opencv-python>=4.8.0
+numpy>=1.24.0
+pyautogui>=0.9.54
+
+# Exact system-volume control on Windows. Without it IronVision falls back to
+# synthesising volume key presses, which is less precise.
+pycaw>=20240210; sys_platform == "win32"
+comtypes>=1.2.0; sys_platform == "win32"

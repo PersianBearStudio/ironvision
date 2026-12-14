@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ironvision"
+version = "2.0.0"
+description = "Control your computer with hand gestures through a webcam, wrapped in a holographic HUD."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "PersianBearStudio", url = "https://github.com/PersianBearStudio" }]
+keywords = ["hand-tracking", "gesture-control", "mediapipe", "opencv", "computer-vision", "accessibility", "hud"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Win32 (MS Windows)",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Multimedia :: Video :: Capture",
+    "Topic :: Scientific/Engineering :: Image Recognition",
+    "Topic :: System :: Systems Administration",
+]
+dependencies = [
+    "mediapipe>=1.0.0",
+    "opencv-python>=4.8.0",
+    "numpy>=1.24.0",
+    "pyautogui>=0.9.54",
+    "pycaw>=20240210; sys_platform == 'win32'",
+    "comtypes>=1.2.0; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["ruff>=0.6.0"]
+
+[project.urls]
+Homepage = "https://github.com/PersianBearStudio/ironvision"
+Repository = "https://github.com/PersianBearStudio/ironvision"
+Issues = "https://github.com/PersianBearStudio/ironvision/issues"
+
+[project.scripts]
+ironvision = "ironvision.cli:main"
+
+[tool.setuptools]
+packages = ["ironvision"]
+
+[tool.ruff]
+line-length = 118
+target-version = "py310"
+exclude = [".venv", "build", "dist"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "SIM", "I"]
+ignore = [
+    "E501",   # long lines are tolerated in the drawing code
+    "B008",   # cv2 calls in default arguments are fine
+    "SIM105", # contextlib.suppress would hide intent in the defensive layers
+]
