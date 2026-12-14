@@ -185,20 +185,28 @@ Optional system tools that unlock extra features:
 Ubuntu / Debian:
 
 ```bash
-sudo apt install xdotool playerctl brightnessctl pulseaudio-utils python3-tk
+sudo apt install xdotool playerctl brightnessctl pulseaudio-utils python3-venv
 ```
 
 Fedora:
 
 ```bash
-sudo dnf install xdotool playerctl brightnessctl pulseaudio-utils python3-tk
+sudo dnf install xdotool playerctl brightnessctl pulseaudio-utils python3
 ```
 
 Arch:
 
 ```bash
-sudo pacman -S xdotool playerctl brightnessctl libpulse python-tk
+sudo pacman -S xdotool playerctl brightnessctl libpulse python
 ```
+
+> **Troubleshooting Linux installs**
+> * `python3 -m venv` fails → install `python3-venv` (Debian/Ubuntu).
+> * `ImportError: libGL.so.1` → install `libgl1` (Debian/Ubuntu) or `mesa` (Arch).
+> * `pyautogui` needs an X11 session. On Wayland, log in with "Xorg" or install
+>   `wtype` and accept that synthetic pointer input may be blocked.
+> * If `./run.sh` says *Permission denied*, run `bash run.sh` (git stores the file
+>   as executable, but some archive tools drop the bit).
 
 ---
 

@@ -28,6 +28,7 @@
 
 - [چرا خوب کار می‌کند](#چرا-خوب-کار-میکند)
 - [پشتیبانی سیستم‌عامل‌ها](#پشتیبانی-سیستمهایعامل)
+- [اسکرین‌شات‌ها](#اسکرینشاتها)
 - [راهنمای حرکات](#راهنمای-حرکات)
 - [پیش‌نیازها](#پیشنیازها)
 - [نصب](#نصب)
@@ -38,6 +39,9 @@
 - [معماری](#معماری)
 - [کارایی](#کارایی)
 - [رفع اشکال](#رفع-اشکال)
+- [پرسش‌های متداول](#پرسشهای-متداول)
+- [مشارکت](#مشارکت)
+- [مجوز](#مجوز)
 
 ---
 
@@ -161,20 +165,28 @@
 اوبونتو / دبیان:
 
 ```bash
-sudo apt install xdotool playerctl brightnessctl pulseaudio-utils python3-tk
+sudo apt install xdotool playerctl brightnessctl pulseaudio-utils python3-venv
 ```
 
 فدورا:
 
 ```bash
-sudo dnf install xdotool playerctl brightnessctl pulseaudio-utils python3-tk
+sudo dnf install xdotool playerctl brightnessctl pulseaudio-utils python3
 ```
 
 آرچ:
 
 ```bash
-sudo pacman -S xdotool playerctl brightnessctl libpulse python-tk
+sudo pacman -S xdotool playerctl brightnessctl libpulse python
 ```
+
+> **رفع مشکل نصب روی لینوکس**
+> * اگر `python3 -m venv` خطا داد → بسته‌ی `python3-venv` را نصب کن (دبیان/اوبونتو).
+> * اگر `ImportError: libGL.so.1` دیدی → `libgl1` را نصب کن (دبیان/اوبونتو) یا `mesa` (آرچ).
+> * `pyautogui` به نشست X11 نیاز دارد. روی Wayland با «Xorg» وارد شو یا `wtype`
+>   نصب کن و بپذیر که ممکن است ورودی مصنوعی نشانگر بلاک شود.
+> * اگر `./run.sh` گفت *Permission denied*، با `bash run.sh` اجرا کن (فایل در گیت
+>   اجراپذیر ثبت شده، ولی بعضی ابزارهای استخراج مجوز را از دست می‌دهند).
 
 ---
 
@@ -339,6 +351,93 @@ tools/             تولید اسکرین‌شات‌های README
 
 **بزرگ‌ترین بهبود واقعی، نور است.** نور از روبه‌رو، هرگز پنجره‌ی روشن پشت سر.
 نشانگر `LIGHT` وقتی مشکل از این باشد قرمز می‌شود.
+
+---
+
+## اسکرینشات‌ها
+
+| آموزش تعاملی | نشانگر، ردِ حرکت و جرقه‌ی کلیک |
+| --- | --- |
+| ![Guided setup](docs/images/guided-setup.png) | ![Pointer](docs/images/main-interface.png) |
+
+| بازخورد کلیک / درگ | منوی کنترل شعاعی |
+| --- | --- |
+| ![Click](docs/images/click-and-drag.png) | ![Menu](docs/images/control-menu.png) |
+
+| صفحه‌ی راه‌اندازی |
+| --- |
+| ![Boot](docs/images/boot-sequence.png) |
+
+> همه‌ی این تصاویر با خودِ کدِ رابط رندر شده‌اند (`tools/make_screenshots.py`)،
+> پس همیشه با نسخه‌ی واقعی یکی هستند.
+
+---
+
+## پرسش‌های متداول
+
+<details>
+<summary><b>آیا چیزی به اینترنت فرستاده می‌شود؟</b></summary>
+
+نه. تنها دسترسی شبکه‌ای، دانلود یک‌باره‌ی مدل دست MediaPipe در
+`~/.ironvision/models` است. بقیه‌ی کارها کاملاً محلی است.
+</details>
+
+<details>
+<summary><b>می‌شود وسط کار با لپ‌تاپ کار کرد؟</b></summary>
+
+بله — با `P` (یا مشت) نشانگر را قفل کن، یا با `H` رابط را مخفی کن و کنترل را
+نگه دار.
+</details>
+
+<details>
+<summary><b>روی لینوکس و مک هم کار می‌کند؟</b></summary>
+
+بله — هر سه سیستم پشتیبانی کامل دارند. برنامه سیستم‌عامل را تشخیص می‌دهد، جدول
+قابلیت‌ها را چاپ می‌کند و خودش را تطبیق می‌دهد. ویندوز بیشترین پوشش را دارد
+(صدا دقیق، نور با WMI، کلیدهای مدیا، همه‌ی میان‌برها)؛ مک و لینوکس همه‌چیز جز
+نور صفحه‌ی مک را دارند. بخش [پشتیبانی سیستم‌عامل‌ها](#پشتیبانی-سیستمهایعامل) را ببین.
+</details>
+
+<details>
+<summary><b>روی لینوکس چه ابزارهایی لازم است؟</b></summary>
+
+فقط برای قابلیت‌های اختیاری: `xdotool`/`wtype`، `playerctl`، `brightnessctl` و
+`pactl`. برنامه هنگام اجرا می‌گوید چه چیزی کم است و باز هم کار می‌کند.
+</details>
+
+<details>
+<summary><b>چطور کامل حذفش کنم؟</b></summary>
+
+پوشه‌ی پروژه و `~/.ironvision` را پاک کن. هیچ جای دیگری چیزی نوشته نمی‌شود.
+</details>
+
+---
+
+## مشارکت
+
+ایشو و پول‌ریکوئست خوش‌آمد است.
+
+```bash
+python -m pip install -r requirements.txt
+python -m pip install ruff
+python -m unittest discover -s tests -t .     # ۵۰ تست، بدون نیاز به MediaPipe
+ruff check .
+```
+
+تست‌ها ریاضیات فیلتر، ماشین حالت حرکات، کالیبراسیون و مقاومت در برابر ورودی خراب
+را پوشش می‌دهند و عمداً MediaPipe را وارد نمی‌کنند تا در چند ثانیه و بدون دوربین
+اجرا شوند.
+
+کد را کامنت‌دار و به همان سبک دفاعی نگه دار و با هر تغییر رفتار، یک تست اضافه کن.
+
+---
+
+## مجوز
+
+[MIT](LICENSE) © 2026 PersianBearStudio
+
+MediaPipe متعلق به Google LLC و تحت Apache 2.0 است. IronVision یک پروژه‌ی مستقل
+است و وابستگی به Google یا Marvel ندارد.
 
 ---
 
