@@ -215,10 +215,29 @@ sudo pacman -S xdotool playerctl brightnessctl libpulse python
 ### Recommended: the installer (Windows, macOS and Linux)
 
 ```bash
+# 1) get the code — only once
 git clone https://github.com/PersianBearStudio/ironvision.git
 cd ironvision
-python install.py
+
+# 2) install and start (installs automatically on the first run)
+./run.sh        # Linux / macOS
+RUN.bat         # Windows
 ```
+
+Prefer to install **without** starting the app?
+
+```bash
+python3 install.py     # Linux / macOS
+python install.py      # Windows
+```
+
+> **Already have the folder?** If `git clone` says *destination path already
+> exists*, the repository is already there — just `cd ironvision` and run step 2.
+> **Do not run `cd ironvision` twice**: `ironvision/ironvision` is the Python
+> package, not the project root.
+>
+> **`Command 'python' not found`?** On Linux and macOS the interpreter is called
+> `python3`. `./run.sh` handles this for you.
 
 The installer:
 
@@ -424,6 +443,10 @@ If you need more headroom, lower `PROCESS_WIDTH` to `720` and try
 
 | Symptom | Fix |
 | --- | --- |
+| `fatal: destination path 'ironvision' already exists` | You already cloned it. Run `cd ironvision` and skip the clone. |
+| `can't open file '.../ironvision/install.py'` | You are one level too deep, inside the Python package. Run `cd ..` to reach the project root (it contains `install.py`, `README.md`, `RUN.bat`). |
+| `Command 'python' not found` | On Linux/macOS use `python3 install.py`. |
+| `./run.sh: Permission denied` | Run `bash run.sh` instead. |
 | “No camera was found” | Settings → Privacy → Camera; close Teams/Zoom; try `--camera 1`. |
 | The hand keeps dropping out | Set `HAND_LOST_HOLD = 0.5`, `DETECT_CONFIDENCE = 0.35`, and add light in front of you. |
 | The skeleton jitters | Lower `FILTER_MIN_CUTOFF` to `0.5` and `FILTER_MAX_SPEED` to `3.5`. |

@@ -195,10 +195,29 @@ sudo pacman -S xdotool playerctl brightnessctl libpulse python
 ### پیشنهادی: نصب‌کننده (ویندوز، مک و لینوکس)
 
 ```bash
+# ۱) گرفتن کد — فقط یک‌بار
 git clone https://github.com/PersianBearStudio/ironvision.git
 cd ironvision
-python install.py
+
+# ۲) نصب و اجرا (بار اول خودش نصب می‌کند)
+./run.sh        # لینوکس / مک
+RUN.bat         # ویندوز
 ```
+
+می‌خواهی فقط **نصب** کنی و برنامه باز نشود؟
+
+```bash
+python3 install.py     # لینوکس / مک
+python install.py      # ویندوز
+```
+
+> **پوشه را از قبل داری؟** اگر `git clone` گفت *destination path already exists*،
+> یعنی مخزن از قبل هست — فقط `cd ironvision` بزن و مرحله‌ی ۲ را اجرا کن.
+> **دو بار `cd ironvision` نزن**: مسیر `ironvision/ironvision` پوشه‌ی پکیج
+> پایتون است، نه ریشه‌ی پروژه.
+>
+> **خطای `Command 'python' not found`؟** روی لینوکس و مک نام مفسر `python3` است.
+> خودِ `./run.sh` این را برایت حل می‌کند.
 
 نصب‌کننده:
 
@@ -378,6 +397,10 @@ docs/images/       اسکرین‌شات‌ها و آیکون برنامه
 
 | مشکل | راه‌حل |
 | --- | --- |
+| `fatal: destination path 'ironvision' already exists` | مخزن را از قبل داری. فقط `cd ironvision` بزن و مرحله‌ی clone را رد کن. |
+| `can't open file '.../ironvision/install.py'` | یک پوشه زیاد داخل رفتی (داخل پکیج پایتون). `cd ..` بزن تا به ریشه‌ی پروژه برسی (جایی که `install.py` و `README.md` هست). |
+| `Command 'python' not found` | روی لینوکس/مک از `python3 install.py` استفاده کن. |
+| `./run.sh: Permission denied` | با `bash run.sh` اجرا کن. |
 | «دوربینی پیدا نشد» | دسترسی دوربین را فعال کن، Teams/Zoom را ببند، `--camera 1` را امتحان کن. |
 | دست قطع و وصل می‌شود | `HAND_LOST_HOLD = 0.5`، `DETECT_CONFIDENCE = 0.35`، نور روبه‌رو. |
 | اسکلت می‌لرزد | `FILTER_MIN_CUTOFF = 0.5` و `FILTER_MAX_SPEED = 3.5`. |
