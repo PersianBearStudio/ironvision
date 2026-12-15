@@ -101,12 +101,47 @@ def platform_label() -> str:
 
 
 def session_type() -> str:
-    """Display session: ``x11``, ``wayland``, ``quartz`` or ``win32``."""
+    """Display session: ``x11``, ``wayland``, ``quartz`` or ``win32``.
+
+    ``XDG_SESSION_TYPE`` is not set on every login (SSH sessions, older display
+    managers, some compositors), so the environment is inspected as a fallback.
+    Getting this right matters on Linux: Wayland blocks synthetic pointer input
+    and needs a different set of helper tools than X11.
+    """
     if IS_WINDOWS:
         return "win32"
     if IS_MACOS:
         return "quartz"
-    return os.environ.get("XDG_SESSION_TYPE", "x11").lower() or "x11"
+    declared = (os.environ.get("XDG_SESSION_TYPE") or "").strip().lower()
+    if declared in ("wayland", "x11"):
+        return declared
+    if os.environ.get("WAYLAND_DISPLAY"):
+        return "wayland"
+    if os.environ.get("DISPLAY"):
+        return "x11"
+    return declared or "x11"
+
+
+def camera_backends() -> list[tuple[int | None, str]]:
+    """Ordered ``(cv2 backend, label)`` pairs to try when opening a camera.
+
+    The backend is chosen per platform instead of always trying the Windows
+    DirectShow constant first: on Linux that constant is not a valid backend,
+    so the old code paid for a failed ``VideoCapture`` open on every launch.
+    Linux now asks for V4L2 explicitly, which is faster to open and avoids
+    surprises when other capture backends happen to be compiled in.
+    """
+    try:
+        import cv2  # imported lazily so this module stays import-light
+    except Exception:  # noqa: BLE001
+        return [(None, "default")]
+    if IS_WINDOWS:
+        return [(cv2.CAP_DSHOW, "DirectShow"), (None, "default")]
+    if IS_MACOS:
+        return [(getattr(cv2, "CAP_AVFOUNDATION", None), "AVFoundation"), (None, "default")]
+    if IS_LINUX:
+        return [(getattr(cv2, "CAP_V4L2", None), "V4L2"), (None, "default")]
+    return [(None, "default")]
 
 
 def platform_chip() -> str:
@@ -144,21 +179,34 @@ def profile(mouse=None, volume=None, brightness=None, media=None, keyboard=None)
         if key == "macos":
             notes.append("screen brightness has no public macOS command; set it manually")
         elif key == "linux":
-            notes.append("install 'brightnessctl' (or expose /sys/class/backlight) for brightness")
+            notes.append("install 'brightnessctl' (add yourself to the 'video' group) or 'light' for brightness")
     if "volume" in by_name and not by_name["volume"].available:
         if key == "linux":
-            notes.append("install 'pactl' (PulseAudio/PipeWire) or 'amixer' for volume")
+            notes.append("install 'pactl' (PulseAudio/PipeWire) or 'wpctl' (PipeWire) or 'amixer' for volume")
         elif key == "macos":
             notes.append("'osascript' is required for volume control")
-    if "keys" in by_name and not by_name["keys"].available and key == "linux":
-        notes.append("install 'xdotool' (X11) or 'wtype' (Wayland) for window shortcuts")
-    if "media" in by_name and not by_name["media"].available and key == "linux":
-        notes.append("install 'playerctl' for media keys")
-    if key == "linux" and session_type() == "wayland":
-        if "pointer" in by_name and not by_name["pointer"].available:
-            notes.append("Wayland blocks synthetic pointer input; use an X11 session")
-        else:
-            notes.append("Wayland session detected: some shortcuts depend on 'wtype'")
+    if "capture" in by_name and not by_name["capture"].available and key == "linux":
+        notes.append("install a screenshot tool: 'grim' (Wayland), 'gnome-screenshot', "
+                     "'spectacle', 'flameshot', 'scrot' or ImageMagick 'import'")
+    if key == "linux":
+        wayland = session_type() == "wayland"
+        # Safe mode deliberately disables the pointer; do not report that as a
+        # broken setup.
+        pointer_disabled = mouse is not None and not getattr(mouse, "enabled", True)
+        if "keys" in by_name and not by_name["keys"].available:
+            notes.append("install 'wtype' (Wayland) or 'xdotool' (X11) for window shortcuts")
+        if "pointer" in by_name and not by_name["pointer"].available and not pointer_disabled:
+            if wayland:
+                notes.append("Wayland blocks synthetic pointer input; install 'ydotool' and "
+                             "start 'ydotoold', or log in with an X11 session")
+            else:
+                notes.append("pointer control could not start; check the X11 session "
+                             "and the 'python3-xlib' package")
+        elif wayland and not pointer_disabled:
+            if "pointer" in by_name and by_name["pointer"].backend == "ydotool":
+                notes.append("Wayland session: pointer control is routed through 'ydotool'")
+            else:
+                notes.append("Wayland session detected: some shortcuts depend on 'wtype'")
     if key == "macos":
         notes.append("grant Accessibility permission to your terminal for control to work")
 

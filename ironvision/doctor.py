@@ -10,13 +10,17 @@ fixing (and the report says what).
 
 from __future__ import annotations
 
+import ctypes.util
 import importlib
+import importlib.util
 import os
 import platform
+import shutil
 import sys
 import tempfile
 
 from . import __app_name__, __version__, paths, system
+from .console import muted_output
 
 MIN_PYTHON = (3, 10)
 
@@ -26,11 +30,26 @@ REQUIRED = (
     ("numpy", "numerical work"),
     ("pyautogui", "mouse control"),
 )
-OPTIONAL = {
-    "win32": (),
-    "darwin": (),
-    "linux": (),
-}
+
+# Linux helpers are optional: each unlocks one feature and the app keeps
+# working without it. The third column names the package to install.
+LINUX_TOOLS = (
+    ("xdotool", "window shortcuts (X11)", "xdotool"),
+    ("wtype", "window shortcuts (Wayland)", "wtype"),
+    ("ydotool", "pointer on Wayland", "ydotool"),
+    ("ydotoold", "ydotool background daemon", "ydotool"),
+    ("playerctl", "media keys", "playerctl"),
+    ("pactl", "volume (PulseAudio/PipeWire)", "pulseaudio-utils"),
+    ("wpctl", "volume (PipeWire)", "wireplumber"),
+    ("amixer", "volume (ALSA)", "alsa-utils"),
+    ("brightnessctl", "screen brightness", "brightnessctl"),
+    ("light", "screen brightness", "light"),
+    ("grim", "screenshots (Wayland)", "grim"),
+    ("gnome-screenshot", "screenshots (GNOME)", "gnome-screenshot"),
+    ("spectacle", "screenshots (KDE)", "spectacle"),
+    ("flameshot", "screenshots", "flameshot"),
+    ("scrot", "screenshots (X11)", "scrot"),
+)
 
 
 def _ok(mark: bool) -> str:
@@ -41,7 +60,14 @@ def _package_version(module_name: str) -> str | None:
     try:
         module = importlib.import_module(module_name)
     except Exception:  # noqa: BLE001
-        return None
+        # A package can be installed correctly and still fail to import in a
+        # headless session (pyautogui needs DISPLAY). Check that the files are
+        # actually present so an SSH/CI run is not told the package is missing.
+        try:
+            spec = importlib.util.find_spec(module_name)
+        except Exception:  # noqa: BLE001
+            spec = None
+        return "installed (needs a display)" if spec is not None else None
     if module_name == "cv2":
         return getattr(module, "__version__", "?")
     if module_name == "mediapipe":
@@ -78,16 +104,48 @@ def _camera_status(max_index: int = 2) -> tuple[bool, str]:
     except Exception as exc:  # noqa: BLE001
         return False, f"opencv unavailable: {exc}"
     for index in range(max_index + 1):
-        cap = cv2.VideoCapture(index, cv2.CAP_DSHOW if system.IS_WINDOWS else 0)
-        try:
-            if cap.isOpened():
-                ok, frame = cap.read()
-                if ok and frame is not None:
-                    height, width = frame.shape[:2]
-                    return True, f"camera {index} ({width}x{height})"
-        finally:
-            cap.release()
+        for backend, _name in system.camera_backends():
+            opened = False
+            # OpenCV prints a wall of native warnings for every missing camera;
+            # mute the file descriptors so the probe stays readable.
+            with muted_output():
+                cap = cv2.VideoCapture(index, backend) if backend is not None else cv2.VideoCapture(index)
+                try:
+                    if cap.isOpened():
+                        ok, frame = cap.read()
+                        if ok and frame is not None:
+                            opened = True
+                            height, width = frame.shape[:2]
+                finally:
+                    cap.release()
+            if opened:
+                return True, f"camera {index} ({width}x{height})"
     return False, "no camera answered on index 0-2"
+
+
+def _linux_diagnostics() -> None:
+    """Print the Linux helper-tool table and the two permissions that matter.
+
+    Nothing here is fatal: it exists so a user can see at a glance which
+    optional feature is missing and exactly which package provides it.
+    """
+    print(f"  LINUX SESSION : {system.session_type()}")
+    for tool, purpose, package in LINUX_TOOLS:
+        found = shutil.which(tool) is not None
+        mark = "OK  " if found else "--  "
+        detail = "found" if found else f"optional, install: {package}"
+        print(f"  [{mark}] {tool:<18} {purpose:<30} {detail}")
+
+    uinput = os.path.exists("/dev/uinput")
+    writable = uinput and os.access("/dev/uinput", os.W_OK)
+    detail = "writable" if writable else "needs ydotoold (root) or a udev rule"
+    print(f"  [{'OK  ' if writable else '--  '}] {'/dev/uinput':<18} "
+          f"{'Wayland pointer device':<30} {detail}")
+
+    gl = ctypes.util.find_library("GL")
+    detail = "found" if gl else "install: libgl1 (Debian) / mesa (Arch)"
+    print(f"  [{'OK  ' if gl else 'FAIL'}] {'libGL':<18} "
+          f"{'OpenCV windowing':<30} {detail}")
 
 
 def run_doctor() -> int:
@@ -159,6 +217,11 @@ def run_doctor() -> int:
         print("  " + line)
     except Exception as exc:  # noqa: BLE001
         print(f"  [!] could not probe system capabilities: {exc}")
+        print("  " + line)
+
+    if system.IS_LINUX:
+        _linux_diagnostics()
+        print("  " + line)
 
     if critical_ok:
         print("\n  RESULT: everything critical is in place. Run:  ironvision\n")

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 import venv
@@ -81,10 +82,22 @@ def check_python() -> bool:
     return True
 
 
+def ensure_executable(path: str) -> None:
+    """Make sure a launcher keeps its executable bit.
+
+    Git stores the bit, but archives, Windows checkouts and some download
+    tools drop it; without this ``./run.sh`` fails with "Permission denied".
+    """
+    if IS_WINDOWS:
+        return
+    try:
+        os.chmod(path, os.stat(path).st_mode | 0o111)
+    except OSError:
+        pass
+
+
 def create_venv(reinstall: bool = False) -> bool:
     if reinstall and os.path.isdir(VENV_DIR):
-        import shutil
-
         say("removing the previous environment...")
         shutil.rmtree(VENV_DIR, ignore_errors=True)
 
@@ -169,6 +182,22 @@ def _launcher_windows() -> str | None:
     return link if os.path.exists(link) else None
 
 
+def _install_icon() -> str | None:
+    """Copy the icon into the freedesktop icon theme; return its name."""
+    source = os.path.join(ROOT, "docs", "images", "icon.png")
+    if not os.path.exists(source):
+        return None
+    target_dir = os.path.join(
+        os.path.expanduser("~"), ".local", "share", "icons", "hicolor", "256x256", "apps"
+    )
+    try:
+        os.makedirs(target_dir, exist_ok=True)
+        shutil.copyfile(source, os.path.join(target_dir, "ironvision.png"))
+    except OSError:
+        return None
+    return "ironvision"
+
+
 def _launcher_linux() -> str | None:
     apps = os.path.join(os.path.expanduser("~"), ".local", "share", "applications")
     try:
@@ -176,20 +205,28 @@ def _launcher_linux() -> str | None:
     except OSError:
         return None
     path = os.path.join(apps, "ironvision.desktop")
-    icon = os.path.join(ROOT, "docs", "images", "icon.png")
     runner = os.path.join(ROOT, "run.sh")
+    # A themed icon name is picked up by the desktop; an absolute path is the
+    # fallback when the icon theme directory could not be written.
+    icon = _install_icon() or os.path.join(ROOT, "docs", "images", "icon.png")
+    ensure_executable(runner)
+    # Exec and Path are quoted because a checkout can live under a directory
+    # whose name contains spaces (e.g. "~/My Projects/ironvision").
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(
             "[Desktop Entry]\n"
             "Type=Application\n"
+            "Version=1.0\n"
             "Name=IronVision\n"
+            "GenericName=Gesture Control\n"
             "Comment=Control your computer with hand gestures\n"
-            f"Exec={runner}\n"
-            f"Path={ROOT}\n"
+            f'Exec="{runner}"\n'
+            f'Path="{ROOT}"\n'
             f"Icon={icon}\n"
             "Terminal=true\n"
+            "StartupNotify=false\n"
             "Categories=Utility;Accessibility;\n"
-            "Keywords=gesture;hand;webcam;mouse;\n"
+            "Keywords=gesture;hand;webcam;mouse;accessibility;\n"
         )
     try:
         os.chmod(path, 0o755)
@@ -239,6 +276,10 @@ def main(argv: list[str] | None = None) -> int:
     if not create_venv(args.reinstall):
         return 1
 
+    # Keep the launchers runnable even if the checkout lost the executable bit.
+    for launcher in ("run.sh", "install.py"):
+        ensure_executable(os.path.join(ROOT, launcher))
+
     step(3, total, "Installing dependencies")
     if not install_dependencies():
         return 1
@@ -265,6 +306,14 @@ def main(argv: list[str] | None = None) -> int:
         say("    ./run.sh")
         say(f"    or: {venv_python()} -m ironvision")
     print("  ------------------------------------------------------------")
+
+    if IS_LINUX:
+        say("Linux extras (optional, each unlocks one feature):")
+        say("    sudo apt install xdotool wtype ydotool playerctl brightnessctl \\")
+        say("                     pulseaudio-utils grim        # Debian / Ubuntu")
+        say("    sudo dnf install xdotool wtype ydotool playerctl brightnessctl grim")
+        say("    sudo pacman -S xdotool wtype ydotool playerctl brightnessctl libpulse grim")
+        say("    Wayland pointer control needs:  systemctl --user enable --now ydotoold")
 
     if not args.no_doctor:
         print("\n  Running the installation doctor...")

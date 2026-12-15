@@ -3,23 +3,38 @@
 Nothing is ever written next to the source code, which keeps the repository
 clean and lets the app work even from a read-only checkout.
 
-Defaults to ``~/.ironvision`` and can be redirected with the
-``IRONVISION_HOME`` environment variable.
+On Linux the freedesktop base-directory spec is honoured: data goes to
+``$XDG_DATA_HOME/ironvision`` (``~/.local/share/ironvision`` by default). The
+historical ``~/.ironvision`` directory is still used when it already exists so
+an upgrade never loses the model or the calibration. Any location can be
+overridden with the ``IRONVISION_HOME`` environment variable.
 """
 
 from __future__ import annotations
 
 import os
+import sys
 
 APP_DIR_NAME = ".ironvision"
+APP_NAME = "ironvision"
 ENV_HOME = "IRONVISION_HOME"
+
+
+def _default_app_dir() -> str:
+    """Pick the data directory, preferring an existing legacy one."""
+    home = os.path.expanduser("~")
+    legacy = os.path.join(home, APP_DIR_NAME)
+    if os.path.isdir(legacy):
+        return legacy
+    if sys.platform.startswith("linux"):
+        data = os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share")
+        return os.path.join(data, APP_NAME)
+    return legacy
 
 
 def app_dir() -> str:
     """Return (and create) the per-user data directory."""
-    base = os.environ.get(ENV_HOME)
-    if not base:
-        base = os.path.join(os.path.expanduser("~"), APP_DIR_NAME)
+    base = os.environ.get(ENV_HOME) or _default_app_dir()
     os.makedirs(base, exist_ok=True)
     return base
 

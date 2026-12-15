@@ -83,8 +83,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def open_camera(index: int, width: int, height: int):
-    """Open the camera, preferring DirectShow on Windows for a fast start."""
-    for backend, name in ((cv2.CAP_DSHOW, "DirectShow"), (None, "default")):
+    """Open the camera with the best backend for this platform.
+
+    ``system.camera_backends`` returns DirectShow on Windows, AVFoundation on
+    macOS and V4L2 on Linux. Trying the Windows constant first everywhere (as
+    the old code did) made every Linux launch pay for a failed capture open.
+    """
+    for backend, name in system.camera_backends():
         cap = cv2.VideoCapture(index, backend) if backend is not None else cv2.VideoCapture(index)
         if cap.isOpened():
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
@@ -445,7 +450,7 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         print(f"\n[{__app_name__.lower()}] interrupted")
     finally:
-        mouse.cleanup()
+        mouse.close()
         try:
             brightness.close()
         except Exception:  # noqa: BLE001

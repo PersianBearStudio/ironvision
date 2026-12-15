@@ -4,27 +4,37 @@ Every capability has a native backend per platform and degrades gracefully: if
 a tool is missing, the controller reports ``available = False`` instead of
 crashing, and the HUD shows which links are live.
 
-======================================  ==============  ===============  =================
+======================================  ==============  ===============  ==========================
 Capability                              Windows         macOS            Linux
-======================================  ==============  ===============  =================
-Pointer, clicks, scroll                 pyautogui       pyautogui        pyautogui
-Volume, mute                            pycaw           osascript        pactl / wpctl
-Screen brightness                       WMI             -                brightnessctl
+======================================  ==============  ===============  ==========================
+Pointer, clicks, scroll                 pyautogui       pyautogui        pyautogui / ydotool
+Volume, mute                            pycaw           osascript        pactl / wpctl / amixer
+Screen brightness                       WMI             -                brightnessctl / light
 Media play/pause/next/prev              media keys      Music/Spotify    playerctl
 Window shortcuts (alt-tab, zoom, ...)   keybd_event     System Events    xdotool / wtype
-Screenshot                              Win+PrtScr      screencapture    gnome-screenshot
-======================================  ==============  ===============  =================
+Screenshot                              Win+PrtScr      screencapture    grim / spectacle / ...
+======================================  ==============  ===============  ==========================
 
 macOS needs Accessibility permission for the terminal app (System Settings ->
-Privacy & Security -> Accessibility). Linux needs an X11/XWayland session for
-``xdotool``; Wayland users should install ``wtype``.
+Privacy & Security -> Accessibility).
+
+Linux is detected as X11 or Wayland and the matching backends are used:
+
+* X11 (and XWayland): ``pyautogui`` for the pointer, ``xdotool`` for shortcuts.
+* Wayland: the compositor refuses synthetic input from X11 clients, so the
+  pointer is driven through ``ydotool`` (start ``ydotoold`` first) and
+  shortcuts through ``wtype``.
 """
 
 from __future__ import annotations
 
+import collections
 import contextlib
 import ctypes
+import glob
+import os
 import platform as _platform
+import re
 import shutil
 import subprocess
 import sys
@@ -45,6 +55,22 @@ def platform_name() -> str:
     if IS_MACOS:
         return f"macOS ({_platform.mac_ver()[0]})"
     return f"{_platform.system()} ({_platform.release()})"
+
+
+def linux_session() -> str:
+    """Return ``x11`` or ``wayland`` on Linux (best effort).
+
+    Wayland and X11 need completely different input tools, so the choice is
+    made once and reused by the pointer and keyboard backends.
+    """
+    declared = (os.environ.get("XDG_SESSION_TYPE") or "").strip().lower()
+    if declared in ("x11", "wayland"):
+        return declared
+    if os.environ.get("WAYLAND_DISPLAY"):
+        return "wayland"
+    if os.environ.get("DISPLAY"):
+        return "x11"
+    return declared or "x11"
 
 
 # ---------------------------------------------------------------------------
@@ -87,41 +113,226 @@ def enable_dpi_awareness() -> None:
             ctypes.windll.user32.SetProcessDPIAware()
 
 
-# ===========================================================================
-#  Mouse  (PyAutoGUI everywhere)
-# ===========================================================================
-class MouseController:
-    """Pointer control through PyAutoGUI."""
+# ---------------------------------------------------------------------------
+#  Linux screen geometry (needed when the pointer does not go through X11)
+# ---------------------------------------------------------------------------
+_XRANDR_MODE = re.compile(r"(\d+)x(\d+)")
 
-    def __init__(self, enabled: bool = True):
+
+def _parse_xrandr_size(output: str) -> tuple[int, int] | None:
+    """Pick the active output resolution out of ``xrandr --current``.
+
+    Lines look like::
+
+        HDMI-1 connected primary 1920x1080+0+0 (normal ...) 527mm x 296mm
+
+    The *current* mode (the one followed by ``+X+Y``) is the real desktop, so
+    that is preferred over any mode listed further down the block.
+    """
+    for line in output.splitlines():
+        if " connected" not in line:
+            continue
+        match = re.search(r"(\d+)x(\d+)\+", line)
+        if match:
+            return int(match.group(1)), int(match.group(2))
+    for line in output.splitlines():
+        if " connected" not in line:
+            continue
+        match = _XRANDR_MODE.search(line)
+        if match:
+            return int(match.group(1)), int(match.group(2))
+    return None
+
+
+def linux_screen_size() -> tuple[int, int] | None:
+    """Desktop resolution without relying on X11 or a GUI toolkit.
+
+    Tries, in order: ``xrandr`` (X11 and XWayland), ``wlr-randr`` (wlroots
+    compositors), ``hyprctl`` (Hyprland) and finally the kernel DRM mode list,
+    which every desktop with a KMS driver exposes. Returns ``None`` when none
+    of them answer, so the caller can fall back to a sane default.
+    """
+    result = _Cmd.run(["xrandr", "--current"], timeout=1.5)
+    if result and result[0] == 0:
+        size = _parse_xrandr_size(result[1])
+        if size:
+            return size
+
+    result = _Cmd.run(["wlr-randr"], timeout=1.5)
+    if result and result[0] == 0:
+        best: tuple[int, int] | None = None
+        for line in result[1].splitlines():
+            match = re.search(r"(\d+)x(\d+)\s*px", line)
+            if match:
+                candidate = (int(match.group(1)), int(match.group(2)))
+                if best is None or candidate[0] * candidate[1] > best[0] * best[1]:
+                    best = candidate
+        if best:
+            return best
+
+    result = _Cmd.run(["hyprctl", "monitors"], timeout=1.5)
+    if result and result[0] == 0:
+        best = None
+        for line in result[1].splitlines():
+            match = re.search(r"(\d+)x(\d+)@", line)
+            if match:
+                candidate = (int(match.group(1)), int(match.group(2)))
+                if best is None or candidate[0] * candidate[1] > best[0] * best[1]:
+                    best = candidate
+        if best:
+            return best
+
+    best = None
+    for path in sorted(glob.glob("/sys/class/drm/card*/card*/modes")):
+        try:
+            with open(path, encoding="utf-8") as handle:
+                first = handle.readline().strip()
+        except OSError:
+            continue
+        match = _XRANDR_MODE.fullmatch(first)
+        if not match:
+            continue
+        candidate = (int(match.group(1)), int(match.group(2)))
+        if best is None or candidate[0] * candidate[1] > best[0] * best[1]:
+            best = candidate
+    return best
+
+
+# ===========================================================================
+#  Mouse  (PyAutoGUI on X11/Windows/macOS, ydotool on Wayland)
+# ===========================================================================
+# ydotool button codes: 0x40 = press, 0x80 = release, low nibble = button
+# (0 left, 1 right, 2 middle). 0xC0 is therefore a complete left click.
+_YDOTOOL_LEFT_DOWN = "0x40"
+_YDOTOOL_LEFT_UP = "0x80"
+_YDOTOOL_RIGHT_CLICK = "0xC1"
+
+
+class _YdotoolWorker:
+    """Serialises ydotool commands on a background thread.
+
+    Each ydotool invocation is a short-lived process that talks to the
+    ``ydotoold`` daemon. Spawning one per rendered frame would add several
+    milliseconds of latency to the gesture loop, so pointer moves are queued
+    and coalesced off-thread: only the freshest position survives a busy
+    period, while clicks and scrolls are kept in order.
+    """
+
+    def __init__(self) -> None:
+        self._items: collections.deque[tuple[str, tuple]] = collections.deque()
+        self._cond = threading.Condition()
+        self._closed = False
+        threading.Thread(target=self._loop, name="ydotool", daemon=True).start()
+
+    def move(self, x: int, y: int) -> None:
+        with self._cond:
+            if self._items and self._items[-1][0] == "move":
+                self._items[-1] = ("move", (x, y))
+            else:
+                self._items.append(("move", (x, y)))
+            self._cond.notify()
+
+    def command(self, *args: str) -> None:
+        with self._cond:
+            self._items.append(("cmd", args))
+            self._cond.notify()
+
+    def _loop(self) -> None:
+        while True:
+            with self._cond:
+                while not self._items and not self._closed:
+                    self._cond.wait()
+                if self._closed and not self._items:
+                    return
+                kind, payload = self._items.popleft()
+            if kind == "move":
+                x, y = payload
+                _Cmd.run(["ydotool", "mousemove", "--absolute", "-x", str(x), "-y", str(y)],
+                         timeout=2.0)
+            else:
+                _Cmd.run(["ydotool", *payload], timeout=2.0)
+
+    def close(self) -> None:
+        with self._cond:
+            self._closed = True
+            self._cond.notify_all()
+
+
+class MouseController:
+    """Pointer control.
+
+    Two backends:
+
+    * ``pyautogui`` — Windows, macOS and Linux/X11 (fast, no daemon).
+    * ``ydotool``   — Linux/Wayland, where the compositor refuses synthetic
+      input from X11 clients. Requires ``ydotoold`` and access to ``/dev/uinput``.
+    """
+
+    def __init__(self, enabled: bool = True, wayland: bool | None = None):
         self.available = False
         self.enabled = enabled
+        self.backend = "none"
         self.screen_w = 1920
         self.screen_h = 1080
         self._pg = None
+        self._ydotool: _YdotoolWorker | None = None
         self._down = False
+        if not enabled:
+            return
+
+        if wayland is None:
+            wayland = IS_LINUX and linux_session() == "wayland"
+
+        # On Wayland pyautogui cannot warp the pointer, so ydotool wins when
+        # it is installed; otherwise the XWayland pointer is used as before.
+        if wayland and _Cmd.which("ydotool"):
+            self._init_ydotool()
+            if self.available:
+                return
+
         try:
             import pyautogui
 
             self.screen_w, self.screen_h = pyautogui.size()
-            if enabled:
-                pyautogui.FAILSAFE = False
-                pyautogui.PAUSE = 0
-                self._pg = pyautogui
-                self.available = True
+            pyautogui.FAILSAFE = False
+            pyautogui.PAUSE = 0
+            self._pg = pyautogui
+            self.available = True
+            self.backend = "pyautogui"
+            return
         except Exception as exc:  # noqa: BLE001
-            print(f"[ironvision] mouse control disabled: {exc}")
+            print(f"[ironvision] pyautogui unavailable: {exc}")
 
+        # X11 import failed (or the X server is gone): ydotool is the fallback.
+        if IS_LINUX and _Cmd.which("ydotool"):
+            self._init_ydotool()
+
+    def _init_ydotool(self) -> None:
+        size = linux_screen_size()
+        if size:
+            self.screen_w, self.screen_h = size
+        self._ydotool = _YdotoolWorker()
+        self.available = True
+        self.backend = "ydotool"
+
+    # ---------------------------------------------------------------- movement
     def move(self, x: float, y: float) -> None:
         if not self.available:
             return
-        x = min(max(x, 0), self.screen_w - 1)
-        y = min(max(y, 0), self.screen_h - 1)
+        px = int(min(max(x, 0), self.screen_w - 1))
+        py = int(min(max(y, 0), self.screen_h - 1))
+        if self.backend == "ydotool":
+            self._ydotool.move(px, py)
+            return
         with contextlib.suppress(Exception):
-            self._pg.moveTo(int(x), int(y), _pause=False)
+            self._pg.moveTo(px, py, _pause=False)
 
     def press(self) -> None:
         if not self.available or self._down:
+            return
+        if self.backend == "ydotool":
+            self._ydotool.command("click", _YDOTOOL_LEFT_DOWN)
+            self._down = True
             return
         with contextlib.suppress(Exception):
             self._pg.mouseDown(_pause=False)
@@ -130,6 +341,10 @@ class MouseController:
     def release(self) -> None:
         if not self.available or not self._down:
             return
+        if self.backend == "ydotool":
+            self._ydotool.command("click", _YDOTOOL_LEFT_UP)
+            self._down = False
+            return
         with contextlib.suppress(Exception):
             self._pg.mouseUp(_pause=False)
         self._down = False
@@ -137,11 +352,17 @@ class MouseController:
     def right_click(self) -> None:
         if not self.available:
             return
+        if self.backend == "ydotool":
+            self._ydotool.command("click", _YDOTOOL_RIGHT_CLICK)
+            return
         with contextlib.suppress(Exception):
             self._pg.click(button="right", _pause=False)
 
     def scroll(self, amount: int) -> None:
         if not self.available or amount == 0:
+            return
+        if self.backend == "ydotool":
+            self._ydotool.command("mousemove", "--wheel", "-y", str(int(amount)))
             return
         with contextlib.suppress(Exception):
             self._pg.scroll(amount, _pause=False)
@@ -149,12 +370,22 @@ class MouseController:
     def scroll_h(self, amount: int) -> None:
         if not self.available or amount == 0:
             return
+        if self.backend == "ydotool":
+            self._ydotool.command("mousemove", "--wheel", "-x", str(int(amount)))
+            return
         with contextlib.suppress(Exception):
             self._pg.hscroll(amount, _pause=False)
 
     def cleanup(self) -> None:
         """Never leave a mouse button stuck down."""
         self.release()
+
+    def close(self) -> None:
+        """Release any button and stop the background sender."""
+        self.cleanup()
+        if self._ydotool is not None:
+            self._ydotool.close()
+            self._ydotool = None
 
 
 # ===========================================================================
@@ -275,28 +506,45 @@ class VolumeController:
 
     # ------------------------------------------------------------------- linux
     def _init_linux(self) -> None:
+        """Pick the first audio backend that actually answers.
+
+        Merely finding ``pactl`` on PATH is not enough: on a PipeWire system
+        without the PulseAudio compatibility layer the binary exists but no
+        server does. Each backend is therefore probed with a real query and
+        only adopted when it returns a usable answer, so a half-broken setup
+        falls through to the next tool instead of claiming a bogus volume.
+        """
         if _Cmd.which("pactl"):
-            props = _Cmd.run(["pactl", "get-sink-volume", "@DEFAULT_SINK@"])
-            if props:
-                level = _parse_pactl_percent(props[1])
+            result = _Cmd.run(["pactl", "get-sink-volume", "@DEFAULT_SINK@"])
+            if result and result[0] == 0:
+                level = _parse_pactl_percent(result[1])
                 if level is not None:
                     self.level = level
-            self.available = True
-            self.native = True
-            self.source = "pactl"
-            return
+                    mute = _Cmd.run(["pactl", "get-sink-mute", "@DEFAULT_SINK@"])
+                    if mute and mute[0] == 0:
+                        self.muted = _parse_pactl_mute(mute[1])
+                    self.available = True
+                    self.native = True
+                    self.source = "pactl"
+                    return
         if _Cmd.which("wpctl"):
             result = _Cmd.run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
             if result and result[0] == 0:
                 self.level = _parse_wpctl_volume(result[1])
+                self.muted = _parse_wpctl_muted(result[1])
                 self.available = True
                 self.native = True
                 self.source = "wpctl"
                 return
         if _Cmd.which("amixer"):
-            self.available = True
-            self.native = True
-            self.source = "amixer"
+            result = _Cmd.run(["amixer", "-q", "get", "Master"])
+            if result and result[0] == 0:
+                level = _parse_amixer_percent(result[1])
+                if level is not None:
+                    self.level = level
+                self.available = True
+                self.native = True
+                self.source = "amixer"
 
     # --------------------------------------------------------------------- api
     def set_level(self, target: float, force: bool = False) -> None:
@@ -387,6 +635,22 @@ def _parse_wpctl_volume(output: str) -> float:
     return 50.0
 
 
+def _parse_pactl_mute(output: str) -> bool:
+    """``Mute: yes`` -> True."""
+    return "yes" in output.lower()
+
+
+def _parse_wpctl_muted(output: str) -> bool:
+    """``Volume: 0.42 [MUTED]`` -> True."""
+    return "[muted]" in output.lower()
+
+
+def _parse_amixer_percent(output: str) -> float | None:
+    """Extract the playback ``[75%]`` from ``amixer get Master`` output."""
+    match = re.search(r"\[(\d{1,3})%\]", output)
+    return float(match.group(1)) if match else None
+
+
 # ===========================================================================
 #  Screen brightness
 # ===========================================================================
@@ -459,15 +723,26 @@ class BrightnessController:
                 self.available = True
                 self.backend = "brightnessctl"
                 return
-        # sysfs fallback
-        import glob
-
+        if _Cmd.which("light"):
+            result = _Cmd.run(["light", "-G"])
+            if result and result[0] == 0:
+                try:
+                    self.level = min(100.0, max(0.0, float(result[1].strip())))
+                except ValueError:
+                    self.level = 50.0
+                self.available = True
+                self.backend = "light"
+                return
+        # sysfs fallback -- only usable when the file is writable by this user,
+        # otherwise report unavailable (the HUD then suggests brightnessctl).
         for path in sorted(glob.glob("/sys/class/backlight/*/brightness")):
             max_path = path.replace("brightness", "max_brightness")
             try:
-                with open(path) as handle:
+                if not os.access(path, os.W_OK):
+                    continue
+                with open(path, encoding="utf-8") as handle:
                     current = float(handle.read().strip())
-                with open(max_path) as handle:
+                with open(max_path, encoding="utf-8") as handle:
                     maximum = float(handle.read().strip())
                 if maximum > 0:
                     self.level = min(100.0, current / maximum * 100.0)
@@ -503,7 +778,13 @@ class BrightnessController:
                     self.available = False
                     return
             elif self.backend == "brightnessctl":
-                if _Cmd.run(["brightnessctl", "set", f"{value}%"]) is None:
+                applied = _Cmd.run(["brightnessctl", "set", f"{value}%"])
+                if applied is None or applied[0] != 0:
+                    self.available = False
+                    return
+            elif self.backend == "light":
+                applied = _Cmd.run(["light", "-S", f"{value}%"])
+                if applied is None or applied[0] != 0:
                     self.available = False
                     return
             elif self.backend.startswith("sysfs:"):
@@ -526,7 +807,52 @@ class BrightnessController:
 # ===========================================================================
 #  Media keys and screenshots
 # ===========================================================================
+def linux_pictures_dir() -> str:
+    """Best directory for a saved screenshot, guaranteed to exist.
+
+    Honours the XDG user-dirs setting (``xdg-user-dir PICTURES``) and falls
+    back to ``~/Pictures``, ``~/Desktop`` and finally the home directory. The
+    old code wrote to the literal string ``~/Desktop`` because subprocesses do
+    not expand ``~``, which silently created a directory named ``~``.
+    """
+    home = os.path.expanduser("~")
+    candidates: list[str] = []
+    if IS_LINUX:
+        result = _Cmd.run(["xdg-user-dir", "PICTURES"])
+        if result and result[0] == 0:
+            value = result[1].strip()
+            if value and os.path.abspath(value) != os.path.abspath(home):
+                candidates.append(value)
+        env = os.environ.get("XDG_PICTURES_DIR")
+        if env:
+            candidates.append(env)
+        candidates.append(os.path.join(home, "Pictures"))
+    candidates.append(os.path.join(home, "Desktop"))
+    candidates.append(home)
+    for candidate in candidates:
+        try:
+            os.makedirs(candidate, exist_ok=True)
+        except OSError:
+            continue
+        if os.path.isdir(candidate) and os.access(candidate, os.W_OK):
+            return candidate
+    return home
+
+
 class MediaController:
+    _SCREENSHOT_COMMANDS = {
+        "grim": lambda target: ["grim", target],
+        "gnome-screenshot": lambda target: ["gnome-screenshot", "-f", target],
+        "spectacle": lambda target: ["spectacle", "-b", "-n", "-o", target],
+        "flameshot": lambda target: ["flameshot", "full", "-p", target],
+        "scrot": lambda target: ["scrot", target],
+        "maim": lambda target: ["maim", target],
+        "import": lambda target: ["import", "-window", "root", target],
+        "xfce4-screenshooter": lambda target: [
+            "xfce4-screenshooter", "-f", "-s", os.path.dirname(target)
+        ],
+    }
+
     def __init__(self):
         self.available = IS_WINDOWS or (IS_MACOS and _Cmd.which("osascript") is not None) \
             or (IS_LINUX and _Cmd.which("playerctl") is not None)
@@ -539,7 +865,16 @@ class MediaController:
             return "winkey"
         if IS_MACOS:
             return "screencapture" if _Cmd.which("screencapture") else None
-        for tool in ("gnome-screenshot", "spectacle", "scrot", "grim", "import"):
+        # Wayland users get grim first because it speaks the native protocol;
+        # X11 users get the classic tools. Everything else is a fallback.
+        wayland = linux_session() == "wayland"
+        order = (["grim"] if wayland else []) + [
+            "gnome-screenshot", "spectacle", "flameshot", "scrot", "maim", "import",
+            "xfce4-screenshooter",
+        ]
+        if not wayland:
+            order.append("grim")
+        for tool in order:
             if _Cmd.which(tool):
                 return tool
         return None
@@ -585,21 +920,15 @@ class MediaController:
             _key_up(VK_LWIN)
             return
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        target = f"~/Desktop/ironvision-{stamp}.png"
         if IS_MACOS:
+            target = os.path.join(os.path.expanduser("~/Desktop"), f"ironvision-{stamp}.png")
             _Cmd.run(["screencapture", "-x", target], timeout=8)
-        elif IS_LINUX:
-            tool = self._screenshot_tool
-            if tool == "gnome-screenshot":
-                _Cmd.run(["gnome-screenshot", "-f", target], timeout=8)
-            elif tool == "spectacle":
-                _Cmd.run(["spectacle", "-b", "-n", "-o", target], timeout=8)
-            elif tool == "scrot":
-                _Cmd.run(["scrot", target], timeout=8)
-            elif tool == "grim":
-                _Cmd.run(["grim", target], timeout=8)
-            elif tool == "import":
-                _Cmd.run(["import", "-window", "root", target], timeout=8)
+            return
+        if IS_LINUX:
+            target = os.path.join(linux_pictures_dir(), f"ironvision-{stamp}.png")
+            build = self._SCREENSHOT_COMMANDS.get(self._screenshot_tool or "")
+            if build is not None:
+                _Cmd.run(build(target), timeout=8)
 
     def beep(self, freq: int = 880, ms: int = 60) -> None:
         """Short audible feedback, played off the main thread."""
@@ -625,6 +954,29 @@ class MediaController:
 class KeyboardController:
     """Window and application shortcuts used by the radial menu."""
 
+    # Logical action -> the string xdotool understands.
+    _XDOTOOL_SHORTCUTS = {
+        "switch_window": "alt+Tab",
+        "show_desktop": "super+d",
+        "task_view": "super",
+        "zoom_in": "ctrl+plus",
+        "zoom_out": "ctrl+minus",
+        "escape": "Escape",
+        "enter": "Return",
+    }
+    # wtype has no "mod+key" string syntax: modifiers and named keys are fed as
+    # explicit press/release flags. The previous "-k alt+Tab" call was invalid
+    # and silently did nothing on every Wayland desktop.
+    _WTYPE_SHORTCUTS = {
+        "switch_window": ["-M", "alt", "-P", "Tab", "-p", "Tab", "-m", "alt"],
+        "show_desktop": ["-M", "logo", "-P", "d", "-p", "d", "-m", "logo"],
+        "task_view": ["-P", "Super_L", "-p", "Super_L"],
+        "zoom_in": ["-M", "ctrl", "-P", "plus", "-p", "plus", "-m", "ctrl"],
+        "zoom_out": ["-M", "ctrl", "-P", "minus", "-p", "minus", "-m", "ctrl"],
+        "escape": ["-P", "Escape", "-p", "Escape"],
+        "enter": ["-P", "Return", "-p", "Return"],
+    }
+
     def __init__(self):
         self.available = False
         self.backend = "none"
@@ -635,7 +987,12 @@ class KeyboardController:
             self.available = True
             self.backend = "osascript"
         elif IS_LINUX:
-            if _Cmd.which("xdotool"):
+            # Match the tool to the session: xdotool cannot reach Wayland
+            # clients, while wtype is the native way to type there.
+            if linux_session() == "wayland" and _Cmd.which("wtype"):
+                self.available = True
+                self.backend = "wtype"
+            elif _Cmd.which("xdotool"):
                 self.available = True
                 self.backend = "xdotool"
             elif _Cmd.which("wtype"):
@@ -648,11 +1005,14 @@ class KeyboardController:
             return
         if self.backend == "osascript":
             key_codes = {"escape": 53, "return": 36, "tab": 48}
-            if name in key_codes:
-                _Cmd.osascript(f"tell application \"System Events\" to key code {key_codes[name]}")
-        elif self.backend in ("xdotool", "wtype"):
-            _Cmd.run(["xdotool", "key", name] if self.backend == "xdotool" else
-                     ["wtype", "-k", name])
+            if name.lower() in key_codes:
+                _Cmd.osascript(
+                    f"tell application \"System Events\" to key code {key_codes[name.lower()]}"
+                )
+        elif self.backend == "xdotool":
+            _Cmd.run(["xdotool", "key", name])
+        elif self.backend == "wtype":
+            _Cmd.run(["wtype", "-P", name, "-p", name])
 
     def combo(self, *vks: int) -> None:
         """Windows-only raw key combination helper (kept for API symmetry)."""
@@ -671,7 +1031,7 @@ class KeyboardController:
         elif IS_MACOS:
             _Cmd.osascript('tell application "System Events" to key code 48 using command down')
         elif IS_LINUX:
-            self._linux("alt+Tab")
+            self._linux_action("switch_window")
 
     def show_desktop(self) -> None:
         if IS_WINDOWS:
@@ -679,7 +1039,7 @@ class KeyboardController:
         elif IS_MACOS:
             _Cmd.osascript('tell application "System Events" to key code 103')   # F11
         elif IS_LINUX:
-            self._linux("super+d")
+            self._linux_action("show_desktop")
 
     def task_view(self) -> None:
         if IS_WINDOWS:
@@ -687,17 +1047,21 @@ class KeyboardController:
         elif IS_MACOS:
             _Cmd.osascript('tell application "System Events" to key code 126 using control down')
         elif IS_LINUX:
-            self._linux("super")
+            self._linux_action("task_view")
 
     def escape(self) -> None:
         if IS_WINDOWS:
             _tap(VK_ESCAPE)
+        elif IS_LINUX:
+            self._linux_action("escape")
         else:
             self.tap("Escape")
 
     def enter(self) -> None:
         if IS_WINDOWS:
             _tap(VK_RETURN)
+        elif IS_LINUX:
+            self._linux_action("enter")
         else:
             self.tap("Return")
 
@@ -707,7 +1071,7 @@ class KeyboardController:
         elif IS_MACOS:
             _Cmd.osascript('tell application "System Events" to keystroke "+" using command down')
         elif IS_LINUX:
-            self._linux("ctrl+plus")
+            self._linux_action("zoom_in")
 
     def zoom_out(self) -> None:
         if IS_WINDOWS:
@@ -715,7 +1079,7 @@ class KeyboardController:
         elif IS_MACOS:
             _Cmd.osascript('tell application "System Events" to keystroke "-" using command down')
         elif IS_LINUX:
-            self._linux("ctrl+minus")
+            self._linux_action("zoom_out")
 
     def lock_workstation(self) -> None:
         if IS_WINDOWS:
@@ -723,10 +1087,16 @@ class KeyboardController:
                 ctypes.windll.user32.LockWorkStation()
         elif IS_MACOS:
             _Cmd.osascript('tell application "System Events" to keystroke "q" using {command down, control down}')
+        elif IS_LINUX:
+            # logind knows the right command on every desktop.
+            _Cmd.run(["loginctl", "lock-session"])
 
-    def _linux(self, keys: str) -> None:
+    def _linux_action(self, action: str) -> None:
         if self.backend == "xdotool":
-            _Cmd.run(["xdotool", "key", keys])
+            keys = self._XDOTOOL_SHORTCUTS.get(action)
+            if keys:
+                _Cmd.run(["xdotool", "key", keys])
         elif self.backend == "wtype":
-            # wtype uses "mod+key" too; drop the "super" alias to "logo"
-            _Cmd.run(["wtype", "-M", "logo", "-k", "d"] if keys == "super+d" else ["wtype", "-k", keys])
+            args = self._WTYPE_SHORTCUTS.get(action)
+            if args:
+                _Cmd.run(["wtype", *args])
