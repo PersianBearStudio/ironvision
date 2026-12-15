@@ -857,16 +857,20 @@ class MediaController:
         self.available = IS_WINDOWS or (IS_MACOS and _Cmd.which("osascript") is not None) \
             or (IS_LINUX and _Cmd.which("playerctl") is not None)
         self.backend = "keys" if IS_WINDOWS else ("osascript" if IS_MACOS else "playerctl")
+        self._screenshot_tools = self._screenshot_order()
         self._screenshot_tool = self._find_screenshot_tool()
 
     @staticmethod
-    def _find_screenshot_tool() -> str | None:
-        if IS_WINDOWS:
-            return "winkey"
-        if IS_MACOS:
-            return "screencapture" if _Cmd.which("screencapture") else None
-        # Wayland users get grim first because it speaks the native protocol;
-        # X11 users get the classic tools. Everything else is a fallback.
+    def _screenshot_order() -> list[str]:
+        """Installed Linux screenshot tools, best first (empty elsewhere).
+
+        Kept as an ordered list rather than a single choice: a tool can be
+        installed and still refuse at runtime (for example ``grim`` on a
+        compositor without the screencopy protocol), so ``screenshot()`` walks
+        the list until one succeeds.
+        """
+        if not IS_LINUX:
+            return []
         wayland = linux_session() == "wayland"
         order = (["grim"] if wayland else []) + [
             "gnome-screenshot", "spectacle", "flameshot", "scrot", "maim", "import",
@@ -874,10 +878,16 @@ class MediaController:
         ]
         if not wayland:
             order.append("grim")
-        for tool in order:
-            if _Cmd.which(tool):
-                return tool
-        return None
+        return [tool for tool in order if _Cmd.which(tool)]
+
+    @classmethod
+    def _find_screenshot_tool(cls) -> str | None:
+        if IS_WINDOWS:
+            return "winkey"
+        if IS_MACOS:
+            return "screencapture" if _Cmd.which("screencapture") else None
+        tools = cls._screenshot_order()
+        return tools[0] if tools else None
 
     def play_pause(self) -> None:
         if IS_WINDOWS:
@@ -926,9 +936,16 @@ class MediaController:
             return
         if IS_LINUX:
             target = os.path.join(linux_pictures_dir(), f"ironvision-{stamp}.png")
-            build = self._SCREENSHOT_COMMANDS.get(self._screenshot_tool or "")
-            if build is not None:
-                _Cmd.run(build(target), timeout=8)
+            # Walk the installed tools until one actually succeeds; a tool that
+            # is present but unsupported by this compositor must not swallow the
+            # screenshot silently.
+            for tool in self._screenshot_tools:
+                build = self._SCREENSHOT_COMMANDS.get(tool)
+                if build is None:
+                    continue
+                result = _Cmd.run(build(target), timeout=8)
+                if result is not None and result[0] == 0:
+                    return
 
     def beep(self, freq: int = 880, ms: int = 60) -> None:
         """Short audible feedback, played off the main thread."""

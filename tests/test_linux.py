@@ -121,6 +121,48 @@ class TestKeyboardShortcuts(unittest.TestCase):
         run.assert_not_called()
 
 
+class TestScreenshotSelection(unittest.TestCase):
+    def setUp(self):
+        if not actions.IS_LINUX:
+            self.skipTest("Linux only")
+
+    def test_wayland_prefers_grim(self):
+        with mock.patch.object(actions._Cmd, "which", return_value="/usr/bin/tool"), \
+                mock.patch.object(actions, "linux_session", return_value="wayland"):
+            order = actions.MediaController._screenshot_order()
+        self.assertEqual(order[0], "grim")
+
+    def test_x11_prefers_the_classic_tools_and_grim_last(self):
+        with mock.patch.object(actions._Cmd, "which", return_value="/usr/bin/tool"), \
+                mock.patch.object(actions, "linux_session", return_value="x11"):
+            order = actions.MediaController._screenshot_order()
+        self.assertEqual(order[0], "gnome-screenshot")
+        self.assertEqual(order[-1], "grim")
+
+    def test_only_installed_tools_are_listed(self):
+        def which(tool):
+            return "/usr/bin/" + tool if tool == "grim" else None
+
+        with mock.patch.object(actions._Cmd, "which", side_effect=which), \
+                mock.patch.object(actions, "linux_session", return_value="x11"):
+            self.assertEqual(actions.MediaController._screenshot_order(), ["grim"])
+
+    def test_screenshot_falls_back_to_the_next_tool(self):
+        controller = object.__new__(actions.MediaController)
+        controller._screenshot_tool = "grim"
+        controller._screenshot_tools = ["grim", "scrot"]
+        calls = []
+
+        def fake_run(args, timeout=3.0):
+            calls.append(args[0])
+            return (1, "unsupported compositor") if args[0] == "grim" else (0, "")
+
+        with mock.patch.object(actions, "linux_pictures_dir", return_value="/tmp"), \
+                mock.patch.object(actions._Cmd, "run", side_effect=fake_run):
+            controller.screenshot()
+        self.assertEqual(calls, ["grim", "scrot"])
+
+
 class TestYdotoolCoalescing(unittest.TestCase):
     def test_moves_are_coalesced_but_clicks_are_kept(self):
         worker = object.__new__(actions._YdotoolWorker)

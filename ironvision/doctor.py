@@ -120,7 +120,8 @@ def _camera_status(max_index: int = 2) -> tuple[bool, str]:
                     cap.release()
             if opened:
                 return True, f"camera {index} ({width}x{height})"
-    return False, "no camera answered on index 0-2"
+    hint = "check /dev/video* and add yourself to the 'video' group" if system.IS_LINUX else "check the camera permissions"
+    return False, f"no camera answered on index 0-2 ({hint})"
 
 
 def _linux_diagnostics() -> None:

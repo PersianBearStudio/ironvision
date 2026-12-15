@@ -6,8 +6,9 @@ engine code. Values are plain module attributes: import the module and read
 
 The *active region* (ROI) maps a rectangle inside the camera frame onto the
 whole desktop. Running the built-in calibration measures your own comfortable
-hand reach and overwrites these values, persisting them to
-``~/.ironvision/calibration.json``.
+hand reach and overwrites these values, persisting them next to the model in
+the per-user data directory (``~/.local/share/ironvision`` on Linux,
+``~/.ironvision`` elsewhere).
 """
 
 from __future__ import annotations
