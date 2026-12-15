@@ -17,7 +17,7 @@ management, zoom and screenshots — wrapped in a holographic HUD.
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab.svg?logo=python&logoColor=white)](pyproject.toml)
 [![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-supported-22c55e.svg)](#platform-support)
 [![Release](https://img.shields.io/github/v/release/PersianBearStudio/ironvision?color=8b5cf6)](https://github.com/PersianBearStudio/ironvision/releases)
-[![Tests](https://img.shields.io/badge/tests-86%20passing-22c55e.svg)](tests)
+[![Tests](https://img.shields.io/badge/tests-90%20passing-22c55e.svg)](tests)
 [![No cloud](https://img.shields.io/badge/runs-100%25%20offline-8b5cf6.svg)](#why-it-feels-good)
 
 <img src="docs/images/main-interface.png" alt="IronVision main interface" width="100%">
@@ -55,6 +55,10 @@ made the app slow, silent or broken on a Linux desktop:
 - **Installer and launcher hardening.** The desktop entry quotes its paths and
   installs a themed icon; `run.sh` restores the executable bit, checks the Python
   version and warns about missing Wayland helpers.
+
+> **2.3.1 (patch):** screenshots now fall back to the next installed tool when
+> one cannot run on the current compositor, and the camera error points at
+> `/dev/video*` and the `video` group.
 
 See [`CHANGELOG.md`](CHANGELOG.md) for the full list.
 
@@ -309,7 +313,7 @@ launch the app.
 ### From a release wheel
 
 ```bash
-pip install ironvision-2.3.0-py3-none-any.whl
+pip install ironvision-2.3.1-py3-none-any.whl
 ironvision
 ```
 
@@ -328,7 +332,7 @@ python install.py --doctor
 ```
 
 ```
-  IronVision 2.3.0 - installation doctor
+  IronVision 2.3.1 - installation doctor
   ----------------------------------------------------------------
   [OK  ] python        3.14.6 64bit  (need >= 3.10)
   [OK  ] mediapipe     mediapipe 1.4.0
@@ -440,7 +444,7 @@ ironvision/
 └── paths.py       Per-user data locations (XDG on Linux, ~/.ironvision elsewhere)
 install.py         One-command installer for all three platforms
 RUN.bat / run.sh   One-click launchers (install on first use)
-tests/             86 unittest cases — no MediaPipe required
+tests/             90 unittest cases — no MediaPipe required
 tools/             make_screenshots.py, which renders the README images
 docs/images/       Screenshots and the application icon
 ```
@@ -564,7 +568,7 @@ Issues and pull requests are welcome.
 ```bash
 python -m pip install -r requirements.txt
 python -m pip install ruff
-python -m unittest discover -s tests -t .     # 86 tests, no MediaPipe needed
+python -m unittest discover -s tests -t .     # 90 tests, no MediaPipe needed
 ruff check .
 ```
 

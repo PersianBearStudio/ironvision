@@ -51,6 +51,10 @@
   تم را نصب می‌کند؛ `run.sh` مجوز اجرا را برمی‌گرداند، نسخه‌ی پایتون را چک می‌کند و
   درباره‌ی ابزارهای Wayland هشدار می‌دهد.
 
+> **۲.۳.۱ (وصله):** اسکرین‌شات حالا اگر ابزار اول روی کامپوزیتور فعلی کار نکند،
+> ابزار نصب‌شده‌ی بعدی را امتحان می‌کند و خطای دوربین به `/dev/video*` و گروه
+> `video` اشاره می‌کند.
+
 فهرست کامل در [`CHANGELOG.md`](CHANGELOG.md) است.
 
 ---
@@ -284,7 +288,7 @@ python install.py      # ویندوز
 ### از فایل ریلیز
 
 ```bash
-pip install ironvision-2.3.0-py3-none-any.whl
+pip install ironvision-2.3.1-py3-none-any.whl
 ironvision
 ```
 
@@ -303,7 +307,7 @@ python install.py --doctor
 ```
 
 ```
-  IronVision 2.3.0 - installation doctor
+  IronVision 2.3.1 - installation doctor
   ----------------------------------------------------------------
   [OK  ] python        3.14.6 64bit  (need >= 3.10)
   [OK  ] mediapipe     mediapipe 1.4.0
@@ -414,7 +418,7 @@ ironvision/
 └── paths.py       محل داده‌ی کاربر (XDG در لینوکس، ~/.ironvision در بقیه)
 install.py         نصب‌کننده‌ی تک‌دستوری برای هر سه سیستم
 RUN.bat / run.sh   لانچر یک‌کلیکی (بار اول نصب می‌کند)
-tests/             ۸۶ تست unittest (بدون نیاز به MediaPipe)
+tests/             ۹۰ تست unittest (بدون نیاز به MediaPipe)
 tools/             تولید اسکرین‌شات‌های README
 docs/images/       اسکرین‌شات‌ها و آیکون برنامه
 ```
@@ -531,7 +535,7 @@ docs/images/       اسکرین‌شات‌ها و آیکون برنامه
 ```bash
 python -m pip install -r requirements.txt
 python -m pip install ruff
-python -m unittest discover -s tests -t .     # ۸۶ تست، بدون نیاز به MediaPipe
+python -m unittest discover -s tests -t .     # ۹۰ تست، بدون نیاز به MediaPipe
 ruff check .
 ```
 

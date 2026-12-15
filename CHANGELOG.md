@@ -6,6 +6,25 @@ All notable changes to IronVision are documented here. The format follows
 
 ---
 
+## [2.3.1] — 2026-12-15
+
+Patch release on top of 2.3.0.
+
+### Fixed
+
+- **Screenshot fallback.** `screenshot()` used to run only the first installed
+  tool. A tool that is present but unsupported by the compositor (for example
+  `grim` without the screencopy protocol) failed silently. The app now walks the
+  installed tools in order and stops at the first success.
+- **Clearer camera failure on Linux.** `--doctor` now points at `/dev/video*`
+  and the `video` group instead of a bare "no camera answered".
+
+### Tests
+
+- Added 4 screenshot-selection/fallback cases. Total: **90 tests**.
+
+---
+
 ## [2.3.0] — 2026-12-15 — the Linux release
 
 A focused Linux overhaul. Every item below fixes a real problem that made the
