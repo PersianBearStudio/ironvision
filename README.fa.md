@@ -24,8 +24,40 @@
 
 <div dir="rtl">
 
+## چه چیزی در نسخه‌ی ۲.۳.۰ جدید است — نسخه‌ی لینوکس
+
+نسخه‌ی ۲.۳.۰ یک بازنگری کامل و متمرکز روی لینوکس است. هر مورد زیر یک مشکل واقعی
+را برطرف می‌کند که باعث می‌شد برنامه روی دسکتاپ لینوکس کند، بی‌صدا یا خراب باشد:
+
+- **کنترل نشانگر روی Wayland.** نشانگر، کلیک، درگ و اسکرول حالا با `ydotool` روی
+  Wayland کار می‌کنند؛ ارسال فرمان در پس‌زمینه انجام می‌شود و حرکت‌های تکراری
+  ادغام می‌شوند تا حلقه‌ی حرکات کند نشود. روی X11 همان مسیر سریع `pyautogui` می‌ماند.
+- **میان‌برهای Wayland درست شدند.** فراخوانی قبلی `wtype -k alt+Tab` نامعتبر بود و
+  هیچ کاری نمی‌کرد. حالا فشردن/رهاکردن درست مودیفایرها انجام می‌شود و ابزار
+  (`wtype` یا `xdotool`) بر اساس نشست انتخاب می‌شود.
+- **پوشه‌ی `~` الکی ساخته نمی‌شود.** اسکرین‌شات در رشته‌ی `~/Desktop` ذخیره می‌شد؛
+  حالا `~` باز می‌شود و پوشه از تنظیم XDG تصاویر پیروی می‌کند.
+- **باز شدن سریع‌تر دوربین.** لینوکس دیگر اول بک‌اند DirectShow ویندوز را امتحان
+  نمی‌کند و مستقیم V4L2 را باز می‌کند.
+- **صدا و نور صادقانه.** `pactl`، `wpctl`، `amixer` و `light` قبل از اعتماد تست
+  می‌شوند، پس یک پشته‌ی ناقص صدا دیگر حجم تقلبی گزارش نمی‌کند.
+- **محل داده‌ها طبق XDG.** داده‌ی کاربر در لینوکس در `~/.local/share/ironvision`
+  قرار می‌گیرد (مسیر قدیمی `~/.ironvision` هم پشتیبانی می‌شود).
+- **سازگاری با Python 3.14.** از `opencv-python` نسخه‌ی ۵ پشتیبانی می‌شود و دکتر
+  بین «نصب‌شده ولی بدون نمایشگر» و «نصب‌نشده» تفاوت می‌گذارد.
+- **`--doctor` بهتر.** یک جدول مخصوص لینوکس همه‌ی ابزارها، مجوز `/dev/uinput` و
+  وضعیت `libGL` را با نام دقیق بسته‌ی لازم نشان می‌دهد.
+- **نصب‌کننده و لانچر مقاوم‌تر.** فایل `.desktop` مسیرها را quote می‌کند و آیکون
+  تم را نصب می‌کند؛ `run.sh` مجوز اجرا را برمی‌گرداند، نسخه‌ی پایتون را چک می‌کند و
+  درباره‌ی ابزارهای Wayland هشدار می‌دهد.
+
+فهرست کامل در [`CHANGELOG.md`](CHANGELOG.md) است.
+
+---
+
 ## فهرست
 
+- [چه چیزی در نسخه‌ی ۲.۳.۰ جدید است](#چه-چیزی-در-نسخهی-۲۳۰-جدید-است--نسخهی-لینوکس)
 - [چرا خوب کار می‌کند](#چرا-خوب-کار-میکند)
 - [پشتیبانی سیستم‌عامل‌ها](#پشتیبانی-سیستمهایعامل)
 - [اسکرین‌شات‌ها](#اسکرینشاتها)
@@ -86,12 +118,12 @@
 
 | قابلیت | ویندوز | مک | لینوکس |
 | --- | --- | --- | --- |
-| نشانگر، کلیک، اسکرول | ✅ `pyautogui` | ✅ `pyautogui` | ✅ `pyautogui` (X11) |
+| نشانگر، کلیک، اسکرول | ✅ `pyautogui` | ✅ `pyautogui` | ✅ `pyautogui` (X11) / `ydotool` (Wayland) |
 | صدا و بی‌صدا | ✅ `pycaw` دقیق | ✅ `osascript` | ✅ `pactl` / `wpctl` / `amixer` |
-| نور صفحه | ✅ WMI | ➖ در مک مسیر رسمی ندارد | ✅ `brightnessctl` / sysfs |
+| نور صفحه | ✅ WMI | ➖ در مک مسیر رسمی ندارد | ✅ `brightnessctl` / `light` / sysfs |
 | پخش/توقف مدیا | ✅ کلیدهای مدیا | ✅ Music / Spotify / VLC | ✅ `playerctl` |
-| میان‌بر پنجره‌ها | ✅ `keybd_event` | ✅ System Events | ✅ `xdotool` / `wtype` |
-| اسکرین‌شات | ✅ Win + PrtScr | ✅ `screencapture` | ✅ gnome-screenshot / spectacle / scrot / grim |
+| میان‌بر پنجره‌ها | ✅ `keybd_event` | ✅ System Events | ✅ `xdotool` (X11) / `wtype` (Wayland) |
+| اسکرین‌شات | ✅ Win + PrtScr | ✅ `screencapture` | ✅ `grim` / spectacle / gnome-screenshot / flameshot / scrot / maim / import |
 
 هر قابلیتی که نباشد `OFF` نشان داده می‌شود، همراه با یک خط توضیح که می‌گوید چه
 چیزی نصب کن. برنامه هرگز به‌خاطر نبودِ یک ابزار کرش نمی‌کند.
@@ -100,8 +132,11 @@
 > (System Settings → Privacy & Security → Accessibility)، وگرنه سیستم ورودی
 > مصنوعی را بلاک می‌کند.
 >
-> **لینوکس:** `xdotool` به نشست X11 یا XWayland نیاز دارد. روی Wayland خالص
-> `wtype` نصب کن؛ با این حال ممکن است Wayland ورودی مصنوعی نشانگر را بلاک کند.
+> **لینوکس:** نوع نشست خودکار تشخیص داده می‌شود. روی **X11** نشانگر با
+> `pyautogui` و میان‌برها با `xdotool` کار می‌کنند. روی **Wayland** کامپوزیتور
+> ورودی مصنوعی کلاینت‌های X11 را بلاک می‌کند؛ بنابراین نشانگر از طریق `ydotool`
+> (با اجرای `ydotoold` و دسترسی به `/dev/uinput`) و میان‌برها با `wtype` کار
+> می‌کنند. دستور `--doctor` نشان می‌دهد کدام ابزارها پیدا شده‌اند.
 
 ---
 
@@ -157,36 +192,43 @@
 | --- | --- | --- |
 | ویندوز | *چیزی لازم نیست* | همه‌چیز |
 | مک | *چیزی لازم نیست* + اجازه‌ی Accessibility | نشانگر، صدا، میان‌برها، اسکرین‌شات |
-| لینوکس | `xdotool` یا `wtype` | میان‌بر پنجره‌ها |
+| لینوکس (X11) | `xdotool` | میان‌بر پنجره‌ها |
+| لینوکس (Wayland) | `wtype` | میان‌بر پنجره‌ها |
+| لینوکس (Wayland) | `ydotool` + `ydotoold` | نشانگر، کلیک و اسکرول |
 | لینوکس | `playerctl` | کلیدهای مدیا |
-| لینوکس | `brightnessctl` | نور صفحه |
-| لینوکس | `pactl` (PulseAudio / PipeWire) | صدا |
+| لینوکس | `brightnessctl` یا `light` | نور صفحه |
+| لینوکس | `pactl` (PulseAudio / PipeWire) یا `wpctl` | صدا |
+| لینوکس | `grim` (Wayland) یا `spectacle` / `gnome-screenshot` / `flameshot` | اسکرین‌شات |
 
 اوبونتو / دبیان:
 
 ```bash
-sudo apt install xdotool playerctl brightnessctl pulseaudio-utils python3-venv
+sudo apt install xdotool wtype ydotool playerctl brightnessctl pulseaudio-utils grim python3-venv
 ```
 
 فدورا:
 
 ```bash
-sudo dnf install xdotool playerctl brightnessctl pulseaudio-utils python3
+sudo dnf install xdotool wtype ydotool playerctl brightnessctl pulseaudio-utils grim python3
 ```
 
 آرچ:
 
 ```bash
-sudo pacman -S xdotool playerctl brightnessctl libpulse python
+sudo pacman -S xdotool wtype ydotool playerctl brightnessctl libpulse grim python
 ```
 
 > **رفع مشکل نصب روی لینوکس**
 > * اگر `python3 -m venv` خطا داد → بسته‌ی `python3-venv` را نصب کن (دبیان/اوبونتو).
 > * اگر `ImportError: libGL.so.1` دیدی → `libgl1` را نصب کن (دبیان/اوبونتو) یا `mesa` (آرچ).
-> * `pyautogui` به نشست X11 نیاز دارد. روی Wayland با «Xorg» وارد شو یا `wtype`
->   نصب کن و بپذیر که ممکن است ورودی مصنوعی نشانگر بلاک شود.
+>   چرخ‌های آماده‌ی `opencv-python` برای پنجره‌ی گرافیکی به آن لینک می‌شوند.
+> * Wayland ورودی مصنوعی کلاینت‌های X11 را بلاک می‌کند. `ydotool` را نصب کن،
+>   `systemctl --user enable --now ydotoold` را اجرا کن و خودت را به گروه مالک
+>   `/dev/uinput` اضافه کن (یا یک قاعده‌ی udev بساز). ساده‌ترین جایگزین، ورود با
+>   نشست X11 است.
 > * اگر `./run.sh` گفت *Permission denied*، با `bash run.sh` اجرا کن (فایل در گیت
->   اجراپذیر ثبت شده، ولی بعضی ابزارهای استخراج مجوز را از دست می‌دهند).
+>   اجراپذیر ثبت شده، ولی بعضی ابزارهای استخراج مجوز را از دست می‌دهند). نصب‌کننده
+>   این مجوز را خودکار برمی‌گرداند.
 
 ---
 
@@ -242,7 +284,7 @@ python install.py      # ویندوز
 ### از فایل ریلیز
 
 ```bash
-pip install ironvision-2.2.0-py3-none-any.whl
+pip install ironvision-2.3.0-py3-none-any.whl
 ironvision
 ```
 
@@ -261,7 +303,7 @@ python install.py --doctor
 ```
 
 ```
-  IronVision 2.2.0 - installation doctor
+  IronVision 2.3.0 - installation doctor
   ----------------------------------------------------------------
   [OK  ] python        3.14.6 64bit  (need >= 3.10)
   [OK  ] mediapipe     mediapipe 1.4.0
@@ -322,7 +364,9 @@ python -m ironvision --fullscreen
 
 مهم‌ترین بخش **مرحله‌ی ۲ — کالیبراسیون** است: چهار هدف روی صفحه ظاهر می‌شود،
 انگشت اشاره‌ات را به هر کدام می‌بری و برنامه محدوده‌ی راحتی‌ات را اندازه می‌گیرد و
-روی کل دسکتاپ نگاشت می‌کند. نتیجه در `~/.ironvision/calibration.json` ذخیره می‌شود.
+روی کل دسکتاپ نگاشت می‌کند. نتیجه در لینوکس در
+`~/.local/share/ironvision/calibration.json` (و در ویندوز/مک در
+`~/.ironvision/calibration.json`) ذخیره می‌شود.
 با کلید `C` هر وقت خواستی تکرار کن.
 
 کالیبراسیونی که دست را درست دنبال نکرده باشد **ذخیره نمی‌شود**، پس یک اندازه‌گیری
@@ -367,10 +411,10 @@ ironvision/
 ├── tutorial.py    آموزش و ریاضیات کالیبراسیون
 ├── poses.py       قالب حالت‌های دست
 ├── console.py     ابزار کنسول
-└── paths.py       محل داده‌ی کاربر (~/.ironvision)
+└── paths.py       محل داده‌ی کاربر (XDG در لینوکس، ~/.ironvision در بقیه)
 install.py         نصب‌کننده‌ی تک‌دستوری برای هر سه سیستم
 RUN.bat / run.sh   لانچر یک‌کلیکی (بار اول نصب می‌کند)
-tests/             ۶۹ تست unittest (بدون نیاز به MediaPipe)
+tests/             ۸۶ تست unittest (بدون نیاز به MediaPipe)
 tools/             تولید اسکرین‌شات‌های README
 docs/images/       اسکرین‌شات‌ها و آیکون برنامه
 ```
@@ -407,8 +451,10 @@ docs/images/       اسکرین‌شات‌ها و آیکون برنامه
 | نشانگر پرت است | کالیبراسیون با `C` و سپس `CURSOR_SMOOTHING = 0.9`. |
 | حرکات اشتباه فهمیده می‌شوند | `MODE_STABLE_FRAMES = 4` و `PINCH_INDEX_THRESHOLD = 0.28`. |
 | کند است | `PROCESS_WIDTH = 720` و `CPU_THREADS = 3`. |
-| نور صفحه کار نمی‌کند | روی مک و مانیتور جداگانه ممکن نیست؛ بقیه کار می‌کند. |
+| نور صفحه کار نمی‌کند | `brightnessctl` نصب کن و خودت را به گروه `video` اضافه کن (یا `light` را امتحان کن). روی مک و مانیتور جداگانه ممکن نیست؛ بقیه کار می‌کند. |
+| نشانگر روی Wayland حرکت نمی‌کند | `ydotool` نصب کن، `systemctl --user enable --now ydotoold` را اجرا کن و دسترسی `/dev/uinput` را بده. یا با نشست X11 وارد شو. |
 | میان‌برها در لینوکس کار نمی‌کنند | `xdotool` (X11) یا `wtype` (Wayland) نصب کن. |
+| خطای `ImportError: libGL.so.1` | `libgl1` (دبیان/اوبونتو) یا `mesa` (آرچ) نصب کن. |
 
 **بزرگ‌ترین بهبود واقعی، نور است.** نور از روبه‌رو، هرگز پنجره‌ی روشن پشت سر.
 نشانگر `LIGHT` وقتی مشکل از این باشد قرمز می‌شود.
@@ -439,8 +485,9 @@ docs/images/       اسکرین‌شات‌ها و آیکون برنامه
 <details>
 <summary><b>آیا چیزی به اینترنت فرستاده می‌شود؟</b></summary>
 
-نه. تنها دسترسی شبکه‌ای، دانلود یک‌باره‌ی مدل دست MediaPipe در
-`~/.ironvision/models` است. بقیه‌ی کارها کاملاً محلی است.
+نه. تنها دسترسی شبکه‌ای، دانلود یک‌باره‌ی مدل دست MediaPipe در پوشه‌ی داده
+(`~/.local/share/ironvision/models` در لینوکس و `~/.ironvision/models` در بقیه)
+است. بقیه‌ی کارها کاملاً محلی است.
 </details>
 
 <details>
@@ -462,14 +509,17 @@ docs/images/       اسکرین‌شات‌ها و آیکون برنامه
 <details>
 <summary><b>روی لینوکس چه ابزارهایی لازم است؟</b></summary>
 
-فقط برای قابلیت‌های اختیاری: `xdotool`/`wtype`، `playerctl`، `brightnessctl` و
-`pactl`. برنامه هنگام اجرا می‌گوید چه چیزی کم است و باز هم کار می‌کند.
+فقط برای قابلیت‌های اختیاری: `xdotool` (X11) یا `wtype` و `ydotool` (Wayland)،
+`playerctl`، `brightnessctl` یا `light`، `pactl` یا `wpctl` و یک ابزار اسکرین‌شات
+مثل `grim`. برنامه هنگام اجرا (و با `--doctor`) می‌گوید چه چیزی کم است و باز هم
+کار می‌کند.
 </details>
 
 <details>
 <summary><b>چطور کامل حذفش کنم؟</b></summary>
 
-پوشه‌ی پروژه و `~/.ironvision` را پاک کن. هیچ جای دیگری چیزی نوشته نمی‌شود.
+پوشه‌ی پروژه و پوشه‌ی داده را پاک کن (`~/.local/share/ironvision` در لینوکس و
+`~/.ironvision` در بقیه). هیچ جای دیگری چیزی نوشته نمی‌شود.
 </details>
 
 ---
@@ -481,7 +531,7 @@ docs/images/       اسکرین‌شات‌ها و آیکون برنامه
 ```bash
 python -m pip install -r requirements.txt
 python -m pip install ruff
-python -m unittest discover -s tests -t .     # ۵۰ تست، بدون نیاز به MediaPipe
+python -m unittest discover -s tests -t .     # ۸۶ تست، بدون نیاز به MediaPipe
 ruff check .
 ```
 

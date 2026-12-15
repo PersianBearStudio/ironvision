@@ -17,7 +17,7 @@ management, zoom and screenshots — wrapped in a holographic HUD.
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab.svg?logo=python&logoColor=white)](pyproject.toml)
 [![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-supported-22c55e.svg)](#platform-support)
 [![Release](https://img.shields.io/github/v/release/PersianBearStudio/ironvision?color=8b5cf6)](https://github.com/PersianBearStudio/ironvision/releases)
-[![Tests](https://img.shields.io/badge/tests-49%20passing-22c55e.svg)](tests)
+[![Tests](https://img.shields.io/badge/tests-86%20passing-22c55e.svg)](tests)
 [![No cloud](https://img.shields.io/badge/runs-100%25%20offline-8b5cf6.svg)](#why-it-feels-good)
 
 <img src="docs/images/main-interface.png" alt="IronVision main interface" width="100%">
@@ -26,8 +26,43 @@ management, zoom and screenshots — wrapped in a holographic HUD.
 
 ---
 
+## What's new in 2.3.0 — the Linux release
+
+2.3.0 is a focused Linux overhaul. Every change below fixes a real problem that
+made the app slow, silent or broken on a Linux desktop:
+
+- **Wayland pointer control.** The pointer, clicks, dragging and scrolling now
+  work on Wayland through `ydotool`, with a background sender that coalesces
+  moves so the gesture loop never stalls. X11 keeps the faster `pyautogui` path.
+- **Working Wayland shortcuts.** The old `wtype -k alt+Tab` call was invalid and
+  did nothing. It now emits proper modifier press/release sequences, and picks
+  `wtype` or `xdotool` to match the session.
+- **No more bogus `~` directory.** Screenshots were written to the literal string
+  `~/Desktop`; the tilde is now expanded and the folder follows the XDG pictures
+  setting.
+- **Faster camera start.** Linux no longer tries the Windows DirectShow backend
+  first; it opens V4L2 directly.
+- **Honest audio/brightness.** `pactl`, `wpctl`, `amixer` and `light` are probed
+  before being trusted, so a half-installed audio stack no longer reports a fake
+  volume.
+- **XDG data location.** User data lives in `~/.local/share/ironvision` on Linux
+  (the old `~/.ironvision` is still honoured).
+- **Python 3.14 builds.** `opencv-python` 5.x is supported and the doctor now
+  distinguishes "installed but headless" from "missing".
+- **Better `--doctor`.** A dedicated Linux table shows every helper, the
+  `/dev/uinput` permission and the `libGL` status, with the exact package to
+  install.
+- **Installer and launcher hardening.** The desktop entry quotes its paths and
+  installs a themed icon; `run.sh` restores the executable bit, checks the Python
+  version and warns about missing Wayland helpers.
+
+See [`CHANGELOG.md`](CHANGELOG.md) for the full list.
+
+---
+
 ## Table of contents
 
+- [What's new in 2.3.0](#whats-new-in-230--the-linux-release)
 - [Why it feels good](#why-it-feels-good)
 - [Platform support](#platform-support)
 - [Screenshots](#screenshots)
@@ -89,12 +124,12 @@ found and which features are live:
 
 | Capability | Windows | macOS | Linux |
 | --- | --- | --- | --- |
-| Pointer, clicks, scroll | ✅ `pyautogui` | ✅ `pyautogui` | ✅ `pyautogui` (X11 / XWayland) |
+| Pointer, clicks, scroll | ✅ `pyautogui` | ✅ `pyautogui` | ✅ `pyautogui` (X11) / `ydotool` (Wayland) |
 | Volume and mute | ✅ `pycaw` (exact) | ✅ `osascript` | ✅ `pactl` / `wpctl` / `amixer` |
-| Screen brightness | ✅ WMI | ➖ not exposed by macOS | ✅ `brightnessctl` / sysfs |
+| Screen brightness | ✅ WMI | ➖ not exposed by macOS | ✅ `brightnessctl` / `light` / sysfs |
 | Media play/pause | ✅ media keys | ✅ Music / Spotify / VLC | ✅ `playerctl` |
-| Window shortcuts | ✅ `keybd_event` | ✅ System Events | ✅ `xdotool` / `wtype` |
-| Screenshot | ✅ Win + PrtScr | ✅ `screencapture` | ✅ gnome-screenshot / spectacle / scrot / grim |
+| Window shortcuts | ✅ `keybd_event` | ✅ System Events | ✅ `xdotool` (X11) / `wtype` (Wayland) |
+| Screenshot | ✅ Win + PrtScr | ✅ `screencapture` | ✅ `grim` / spectacle / gnome-screenshot / flameshot / scrot / maim / import |
 
 Anything that is unavailable is reported as `OFF` with a one-line note telling
 you exactly what to install. The app never crashes because a tool is missing.
@@ -103,8 +138,11 @@ you exactly what to install. The app never crashes because a tool is missing.
 > (System Settings → Privacy & Security → Accessibility), otherwise synthetic
 > input is blocked by the system.
 >
-> **Linux:** `xdotool` needs an X11 or XWayland session. On pure Wayland install
-> `wtype`, and note that Wayland may still block synthetic pointer input.
+> **Linux:** the session is detected automatically. On **X11** the pointer uses
+> `pyautogui` and shortcuts use `xdotool`. On **Wayland** the compositor blocks
+> synthetic input from X11 clients, so the app drives the pointer through
+> `ydotool` (start `ydotoold`, which needs `/dev/uinput` access) and shortcuts
+> through `wtype`. `--doctor` prints exactly which helpers it found.
 
 ---
 
@@ -177,36 +215,43 @@ Optional system tools that unlock extra features:
 | --- | --- | --- |
 | Windows | *nothing extra* | everything |
 | macOS | *nothing extra*, but grant Accessibility | pointer, volume, shortcuts, capture |
-| Linux | `xdotool` (X11) or `wtype` (Wayland) | window shortcuts |
+| Linux (X11) | `xdotool` | window shortcuts |
+| Linux (Wayland) | `wtype` | window shortcuts |
+| Linux (Wayland) | `ydotool` + `ydotoold` | pointer, clicks and scrolling |
 | Linux | `playerctl` | media keys |
-| Linux | `brightnessctl` | screen brightness |
-| Linux | `pactl` (PulseAudio / PipeWire) | volume |
+| Linux | `brightnessctl` or `light` | screen brightness |
+| Linux | `pactl` (PulseAudio / PipeWire) or `wpctl` | volume |
+| Linux | `grim` (Wayland) or `spectacle` / `gnome-screenshot` / `flameshot` | screenshots |
 
 Ubuntu / Debian:
 
 ```bash
-sudo apt install xdotool playerctl brightnessctl pulseaudio-utils python3-venv
+sudo apt install xdotool wtype ydotool playerctl brightnessctl pulseaudio-utils grim python3-venv
 ```
 
 Fedora:
 
 ```bash
-sudo dnf install xdotool playerctl brightnessctl pulseaudio-utils python3
+sudo dnf install xdotool wtype ydotool playerctl brightnessctl pulseaudio-utils grim python3
 ```
 
 Arch:
 
 ```bash
-sudo pacman -S xdotool playerctl brightnessctl libpulse python
+sudo pacman -S xdotool wtype ydotool playerctl brightnessctl libpulse grim python
 ```
 
 > **Troubleshooting Linux installs**
 > * `python3 -m venv` fails → install `python3-venv` (Debian/Ubuntu).
 > * `ImportError: libGL.so.1` → install `libgl1` (Debian/Ubuntu) or `mesa` (Arch).
-> * `pyautogui` needs an X11 session. On Wayland, log in with "Xorg" or install
->   `wtype` and accept that synthetic pointer input may be blocked.
+>   The pre-built `opencv-python` wheel links against it for the GUI window.
+> * Wayland blocks synthetic pointer input from X11 clients. Install `ydotool`,
+>   run `systemctl --user enable --now ydotoold`, and add yourself to the group
+>   that owns `/dev/uinput` (or use a udev rule). An X11 session is the simplest
+>   fallback.
 > * If `./run.sh` says *Permission denied*, run `bash run.sh` (git stores the file
->   as executable, but some archive tools drop the bit).
+>   as executable, but some archive tools drop the bit). The installer also
+>   restores the bit automatically.
 
 ---
 
@@ -264,7 +309,7 @@ launch the app.
 ### From a release wheel
 
 ```bash
-pip install ironvision-2.2.0-py3-none-any.whl
+pip install ironvision-2.3.0-py3-none-any.whl
 ironvision
 ```
 
@@ -283,7 +328,7 @@ python install.py --doctor
 ```
 
 ```
-  IronVision 2.2.0 - installation doctor
+  IronVision 2.3.0 - installation doctor
   ----------------------------------------------------------------
   [OK  ] python        3.14.6 64bit  (need >= 3.10)
   [OK  ] mediapipe     mediapipe 1.4.0
@@ -344,8 +389,8 @@ asks you to hold each pose until the progress ring fills.
 The important part is **step 2 — calibration**. Four marks appear on screen; you
 move your index finger to each one. The app records how far you comfortably
 reach and maps exactly that region onto the whole desktop. The result is written
-to `~/.ironvision/calibration.json` and reused on later runs. Press `C` at any
-time to redo it.
+to `~/.local/share/ironvision/calibration.json` on Linux (`~/.ironvision` on
+Windows/macOS) and reused on later runs. Press `C` at any time to redo it.
 
 A calibration run that never really tracked your hand is **rejected** rather than
 saved, so a bad measurement can never leave you with an unusable pointer.
@@ -392,10 +437,10 @@ ironvision/
 ├── tutorial.py    Guided setup state machine and calibration maths
 ├── poses.py       Canonical hand poses used by the tutorial diagrams
 ├── console.py     Console and native-logging helpers
-└── paths.py       Per-user data locations (~/.ironvision)
+└── paths.py       Per-user data locations (XDG on Linux, ~/.ironvision elsewhere)
 install.py         One-command installer for all three platforms
 RUN.bat / run.sh   One-click launchers (install on first use)
-tests/             69 unittest cases — no MediaPipe required
+tests/             86 unittest cases — no MediaPipe required
 tools/             make_screenshots.py, which renders the README images
 docs/images/       Screenshots and the application icon
 ```
@@ -411,7 +456,10 @@ docs/images/       Screenshots and the application icon
 - Every controller in `actions.py` degrades gracefully: an unsupported feature
   reports `available = False` and the HUD shows it, instead of crashing.
 - User data never lands in the repository. Models and calibration go to
-  `~/.ironvision` (override with the `IRONVISION_HOME` environment variable).
+  `~/.local/share/ironvision` on Linux (following the XDG spec) and
+  `~/.ironvision` on Windows/macOS. A pre-existing `~/.ironvision` is still
+  honoured on Linux, and everything can be overridden with the
+  `IRONVISION_HOME` environment variable.
 
 ---
 
@@ -454,7 +502,10 @@ If you need more headroom, lower `PROCESS_WIDTH` to `720` and try
 | Gestures are recognised wrongly | Raise `MODE_STABLE_FRAMES` to `4`; lower `PINCH_INDEX_THRESHOLD` to `0.28`. |
 | The pointer cannot reach the corners | Press `C` and calibrate with your hand comfortably stretched. |
 | It runs slowly | Set `PROCESS_WIDTH = 720`, `CPU_THREADS = 3`. |
-| Brightness does nothing | Many desktops and all external monitors do not expose panel brightness; everything else keeps working. |
+| Brightness does nothing | Install `brightnessctl` and add yourself to the `video` group (or try `light`). Many desktops and all external monitors do not expose panel brightness; everything else keeps working. |
+| The pointer does not move on Wayland | Install `ydotool`, run `systemctl --user enable --now ydotoold`, and allow `/dev/uinput` access. Or log in with an X11 session. |
+| Window shortcuts do nothing on Wayland | Install `wtype`; `xdotool` cannot reach Wayland clients. |
+| `ImportError: libGL.so.1` | Install `libgl1` (Debian/Ubuntu) or `mesa` (Arch). |
 | Left and right hands swap | Keep both hands visible so the app can fall back to horizontal position. |
 
 **The single biggest real-world improvement is lighting.** Light your face from
@@ -469,7 +520,8 @@ panel turns red when this is the problem.
 <summary><b>Is anything sent to the internet?</b></summary>
 
 No. The only network access is a one-time download of the MediaPipe hand model
-into `~/.ironvision/models`. Everything else is local.
+into the data directory (`~/.local/share/ironvision/models` on Linux,
+`~/.ironvision/models` elsewhere). Everything else is local.
 </details>
 
 <details>
@@ -499,7 +551,8 @@ features — the app tells you what is missing at startup and keeps working.
 <details>
 <summary><b>How do I fully uninstall it?</b></summary>
 
-Delete the folder and `~/.ironvision`. Nothing is written anywhere else.
+Delete the folder and the data directory (`~/.local/share/ironvision` on
+Linux, `~/.ironvision` elsewhere). Nothing is written anywhere else.
 </details>
 
 ---
@@ -511,7 +564,7 @@ Issues and pull requests are welcome.
 ```bash
 python -m pip install -r requirements.txt
 python -m pip install ruff
-python -m unittest discover -s tests -t .     # 29 tests, no MediaPipe needed
+python -m unittest discover -s tests -t .     # 86 tests, no MediaPipe needed
 ruff check .
 ```
 
